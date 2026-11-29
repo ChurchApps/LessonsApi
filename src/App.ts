@@ -5,9 +5,10 @@ import { InversifyExpressServer } from "inversify-express-utils";
 import { bindings } from "./inversify.config";
 import express from "express";
 import path from "path";
-import { CustomAuthProvider, EnvironmentBase } from "@churchapps/apihelper";
+import { EnvironmentBase } from "@churchapps/apihelper";
 import cors from "cors";
 import { slowRequestLogger } from "./helpers/SlowRequestLogger";
+import { AuthProvider } from "./helpers/AuthProvider";
 
 // Kysely mysql2 driver returns BigInt for ResultSetHeader fields; serialize to string
 (BigInt.prototype as BigInt & { toJSON: () => string }).toJSON = function () { return this.toString(); };
@@ -16,7 +17,7 @@ export const init = async () => {
   dotenv.config({ quiet: true });
   const container = new Container();
   await container.loadAsync(bindings);
-  const app = new InversifyExpressServer(container, null, null, null, CustomAuthProvider);
+  const app = new InversifyExpressServer(container, null, null, null, AuthProvider);
 
   const configFunction = (expApp: express.Application) => {
     expApp.use(slowRequestLogger);
