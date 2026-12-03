@@ -50,3 +50,26 @@ describe("LessonFeedHelper.convertToFeed take-home", () => {
     expect(feed.lessonDescription).toBe("Catalog copy about Noah.");
   });
 });
+
+describe("LessonFeedHelper.convertToFeed external video files", () => {
+  const video = { id: "ev1", name: "Countdown Video", videoId: "833687046", seconds: 37 };
+  const venue = {
+    id: "v1",
+    name: "Kids",
+    sections: [{ id: "s1", name: "Large Group", sort: 1, roles: [{ name: "Leader", actions: [{ id: "a1", actionType: "Play", externalVideoId: "ev1", sort: 1, roleId: "r1" }] }] }]
+  } as unknown as Venue;
+
+  function convertWithVideo() {
+    return LessonFeedHelper.convertToFeed({ id: "l1", title: "The Rainbow" } as Lesson, { name: "S" } as Study, { name: "P" } as Program, venue, [], [], [video] as never[], []);
+  }
+
+  it("marks a script play action's external video as video/mp4", () => {
+    const file = convertWithVideo().sections[0].actions[0].files[0];
+    expect(file.fileType).toBe("video/mp4");
+    expect(file.streamUrl).toBe("https://vimeo.com/833687046");
+  });
+
+  it("still marks the downloads entry as video/mp4", () => {
+    expect(convertWithVideo().downloads[0].files[0].fileType).toBe("video/mp4");
+  });
+});
