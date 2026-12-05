@@ -11,4 +11,4 @@ It is not part of `serverless.yml` and is deployed by hand in AWS:
 3. In the CloudFront distribution's behavior, replace the origin-response association with the new version's ARN and wait for the deploy to finish.
 4. Delete the old function once CloudFront has released its replicas (this can take a few hours).
 
-Tests: `node --test edge/downloadAttachments/`
+Tests: `node --test edge/downloadAttachments/index.test.mjs`
