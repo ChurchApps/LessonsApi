@@ -89,7 +89,7 @@ describe("planBaseline", () => {
   });
 
   it("refuses a partly present initial schema", () => {
-    expect(planBaseline(NAMES, new Set(["lessons", "programs"]), new Set()).error).toMatch(/initial_schema is only partly applied/);
+    expect(planBaseline(NAMES, new Set(["lessons", "programs"]), new Set()).error).toMatch(/initial_schema is only partly applied.*missing: providers, studies/);
   });
 
   it("refuses a later migration present over a missing earlier one", () => {

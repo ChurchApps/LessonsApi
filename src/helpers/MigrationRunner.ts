@@ -55,10 +55,13 @@ export function planBaseline(names: string[], tables: Set<string>, columns: Set<
   let gap = false;
   for (const name of names) {
     const markers = SCHEMA_MARKERS[name];
-    const checks = markers ? [...(markers.tables || []).map((t) => tables.has(t)), ...(markers.columns || []).map(([t, c]) => columns.has(`${t}.${c}`))] : [];
-    const present = checks.filter(Boolean).length;
+    const checks = markers ? [...(markers.tables || []).map((t) => [t, tables.has(t)] as const), ...(markers.columns || []).map(([t, c]) => [`${t}.${c}`, columns.has(`${t}.${c}`)] as const)] : [];
+    const present = checks.filter(([, found]) => found).length;
     if (present === 0) { gap = true; continue; }
-    if (present < checks.length) return { record: [], error: `Migration ${name} is only partly applied (${present} of ${checks.length} schema checks found), so nothing was run.` };
+    if (present < checks.length) {
+      const missing = checks.filter(([, found]) => !found).map(([what]) => what).join(", ");
+      return { record: [], error: `Migration ${name} is only partly applied (${present} of ${checks.length} schema checks found; missing: ${missing}), so nothing was run.` };
+    }
     if (gap) return { record: [], error: `Migration ${name} looks applied but an earlier one is missing, so nothing was run.` };
     record.push(name);
   }
