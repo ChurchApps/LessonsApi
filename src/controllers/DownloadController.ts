@@ -47,10 +47,9 @@ export class DownloadController extends LessonsBaseController {
       const program = await this.repositories.program.load(au.churchId, programId);
       if (!program) return this.denyAccess(["Access denied"]);
       else {
-        const startDate = new Date(req.query.startDate.toString());
-        const endDate = new Date(req.query.endDate.toString());
-        endDate.setDate(endDate.getDate() + 1);
-        endDate.setSeconds(endDate.getSeconds() - 1);
+        const range = DownloadController.dateRange(req);
+        if (!range) return this.json({ error: "startDate and endDate are required" }, 400);
+        const { startDate, endDate } = range;
         return await this.repositories.download.geo(programId, startDate, endDate);
       }
     });
@@ -62,10 +61,9 @@ export class DownloadController extends LessonsBaseController {
       const program = await this.repositories.program.load(au.churchId, programId);
       if (!program) return this.denyAccess(["Access denied"]);
       else {
-        const startDate = new Date(req.query.startDate.toString());
-        const endDate = new Date(req.query.endDate.toString());
-        endDate.setDate(endDate.getDate() + 1);
-        endDate.setSeconds(endDate.getSeconds() - 1);
+        const range = DownloadController.dateRange(req);
+        if (!range) return this.json({ error: "startDate and endDate are required" }, 400);
+        const { startDate, endDate } = range;
         return await this.repositories.download.countsByStudy(programId, startDate, endDate);
       }
     });
@@ -77,12 +75,23 @@ export class DownloadController extends LessonsBaseController {
       const program = await this.repositories.program.load(au.churchId, programId);
       if (!program) return this.denyAccess(["Access denied"]);
       else {
-        const startDate = new Date(req.query.startDate.toString());
-        const endDate = new Date(req.query.endDate.toString());
-        endDate.setDate(endDate.getDate() + 1);
-        endDate.setSeconds(endDate.getSeconds() - 1);
+        const range = DownloadController.dateRange(req);
+        if (!range) return this.json({ error: "startDate and endDate are required" }, 400);
+        const { startDate, endDate } = range;
         return await this.repositories.download.uniqueChurches(programId, startDate, endDate);
       }
     });
+  }
+
+  // Stats ranges are whole days: startDate 00:00 through the last second of endDate. Missing or unparseable → null.
+  private static dateRange(req: express.Request): { startDate: Date; endDate: Date } | null {
+    const { startDate: start, endDate: end } = req.query;
+    if (typeof start !== "string" || typeof end !== "string") return null;
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return null;
+    endDate.setDate(endDate.getDate() + 1);
+    endDate.setSeconds(endDate.getSeconds() - 1);
+    return { startDate, endDate };
   }
 }
