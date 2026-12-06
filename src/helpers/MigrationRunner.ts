@@ -28,9 +28,11 @@ export interface MigrateResult {
  * recorded as applied. Migrations added after history existed never need an entry.
  */
 const SCHEMA_MARKERS: Record<string, { tables?: string[]; columns?: [string, string][] }> = {
+  // addOnPlaylists / addOnPlaylistItems are left out: production never had them, and
+  // 2026-12-06_add_on_playlist_tables creates them where they are missing.
   "2026-03-21_initial_schema": {
     tables: [
-      "providers", "programs", "studies", "studyCategories", "lessons", "venues", "sections", "roles", "actions", "files", "bundles", "resources", "variants", "assets", "externalProviders", "externalVideos", "classrooms", "customizations", "schedules", "downloads", "addOns", "addOnPlaylists", "addOnPlaylistItems", "ipDetails"
+      "providers", "programs", "studies", "studyCategories", "lessons", "venues", "sections", "roles", "actions", "files", "bundles", "resources", "variants", "assets", "externalProviders", "externalVideos", "classrooms", "customizations", "schedules", "downloads", "addOns", "ipDetails"
     ]
   },
   "2026-08-19_year_plans": { tables: ["yearPlans", "yearPlanWeeks"] },

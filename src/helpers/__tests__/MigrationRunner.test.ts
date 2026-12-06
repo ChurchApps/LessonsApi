@@ -80,6 +80,12 @@ describe("planBaseline", () => {
     expect(planBaseline(NAMES, tables, columns)).toEqual({ record: NAMES.slice(0, 4) });
   });
 
+  it("baselines production, which lacks the add-on playlist tables, and leaves the new migration to create them", () => {
+    const tables = new Set([...INITIAL.filter((t) => !t.startsWith("addOnPlaylist")), "yearPlans", "yearPlanWeeks"]);
+    const columns = cols("lessons.bottomLine", "lessons.verse", "lessons.parentQuestion", "lessons.parentNote", "yearPlans.startMonth", "yearPlanWeeks.anchor");
+    expect(planBaseline([...NAMES.slice(0, 4), "2026-12-06_add_on_playlist_tables"], tables, columns)).toEqual({ record: NAMES.slice(0, 4) });
+  });
+
   it("records nothing for an empty database so everything runs", () => {
     expect(planBaseline(NAMES, new Set(), new Set())).toEqual({ record: [] });
   });
