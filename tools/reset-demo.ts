@@ -1,6 +1,6 @@
-import dotenv from "dotenv";
 import mysql from "mysql2/promise";
 import { initializeDatabase } from "./initdb.js";
+import { loadEnvFile } from "../src/helpers/EnvFile.js";
 
 // Avoid blocking AWS parameter-store lookups in Environment.init for these
 // optional secrets when running reset-demo locally.
@@ -35,7 +35,7 @@ function parseConnectionString(connectionString: string) {
 }
 
 async function main() {
-  dotenv.config();
+  loadEnvFile();
 
   const env = process.env.APP_ENV;
   if (!env || !ALLOWED_ENVIRONMENTS.includes(env as (typeof ALLOWED_ENVIRONMENTS)[number])) {

@@ -1,4 +1,4 @@
-import dotenv from "dotenv";
+import { loadEnvFile } from "./helpers/EnvFile";
 import "reflect-metadata";
 import { Container } from "inversify";
 import { InversifyExpressServer } from "inversify-express-utils";
@@ -14,7 +14,7 @@ import { AuthProvider } from "./helpers/AuthProvider";
 (BigInt.prototype as BigInt & { toJSON: () => string }).toJSON = function () { return this.toString(); };
 
 export const init = async () => {
-  dotenv.config({ quiet: true });
+  loadEnvFile();
   const container = new Container();
   await container.loadAsync(bindings);
   const app = new InversifyExpressServer(container, null, null, null, AuthProvider);
