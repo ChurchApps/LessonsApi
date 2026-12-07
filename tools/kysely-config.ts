@@ -1,14 +1,14 @@
 import { Kysely, MysqlDialect } from "kysely";
 import { createPool } from "mysql2";
-import dotenv from "dotenv";
 import { EnvironmentBase } from "@churchapps/apihelper";
 import { Environment } from "../src/helpers/Environment.js";
+import { loadEnvFile } from "../src/helpers/EnvFile.js";
 
 let initialized = false;
 
 export async function ensureEnvironment() {
   if (!initialized) {
-    dotenv.config();
+    loadEnvFile();
     const env = process.env.APP_ENV || "dev";
     await Environment.init(env);
     initialized = true;
