@@ -100,6 +100,8 @@ export class FileController extends LessonsBaseController {
     });
   }
 
+  // Lesson files are served by public content URL (public feeds, downloads, FilesHelper.updateSize's anonymous HEAD),
+  // so every upload here asks apihelper for public-read whatever the type (.pptx, .docx, .key, .txt ...).
   @httpPost("/postUrl/content/:contentType/:contentId")
   public async getUploadUrManual(@requestParam("contentType") contentType: string, @requestParam("contentId") contentId: string, req: express.Request<{}, {}, { fileName: string }>, res: express.Response): Promise<unknown> {
     return this.actionWrapper(req, res, async au => {
@@ -107,7 +109,7 @@ export class FileController extends LessonsBaseController {
       else if (contentId && !(await ownsContent(this.repositories, au.churchId, contentType, contentId))) return this.json({}, 401);
       else {
         const key = "/files/" + FileController.sanitizeKeyPart(contentType) + "/" + FileController.sanitizeKeyPart(contentId) + "/" + FileController.sanitizeKeyPart(req.body.fileName);
-        const result = Environment.fileStore === "S3" ? await AwsHelper.S3PresignedUrl(key) : {};
+        const result = Environment.fileStore === "S3" ? await AwsHelper.S3PresignedUrl(key, undefined, undefined, { public: true }) : {};
         return result;
       }
     });
@@ -121,7 +123,7 @@ export class FileController extends LessonsBaseController {
         const resource = await this.repositories.resource.load(au.churchId, req.body.resourceId);
         const bundle = await this.repositories.bundle.load(au.churchId, resource.bundleId);
         const key = "/files/" + bundle.contentType + "/" + bundle.contentId + "/" + resource.id + "/" + FileController.sanitizeKeyPart(req.body.fileName);
-        const result = Environment.fileStore === "S3" ? await AwsHelper.S3PresignedUrl(key) : {};
+        const result = Environment.fileStore === "S3" ? await AwsHelper.S3PresignedUrl(key, undefined, undefined, { public: true }) : {};
         return result;
       }
     });
@@ -168,7 +170,7 @@ export class FileController extends LessonsBaseController {
     if (file.fileContents) {
       const base64 = file.fileContents.split(",")[1];
       const buffer = Buffer.from(base64, "base64");
-      await FileStorageHelper.store(key, file.fileType, buffer);
+      await FileStorageHelper.store(key, file.fileType, buffer, { public: true });
     }
 
     const fileUpdated = new Date();

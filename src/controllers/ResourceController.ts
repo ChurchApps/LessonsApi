@@ -104,7 +104,8 @@ export class ResourceController extends LessonsBaseController {
       for (const file of files) {
         const oldS3 = "files/" + oldContentType + "/" + oldContentId + "/" + resourceId + "/" + file.fileName;
         const newS3 = "files/" + newContentType + "/" + newContentId + "/" + resourceId + "/" + file.fileName;
-        await FileStorageHelper.move(oldS3, newS3);
+        // Moved files keep their public content URL, so the copy must stay public-read whatever the type.
+        await FileStorageHelper.move(oldS3, newS3, { public: true });
         file.dateModified = new Date();
         file.contentPath = Environment.contentRoot + "/" + newS3 + "?dt=" + file.dateModified.getTime().toString();
         await this.repositories.file.save(file);
