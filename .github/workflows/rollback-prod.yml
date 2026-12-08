@@ -1,0 +1,79 @@
+name: Rollback Prod
+
+# Redeploys an earlier release recorded by Deploy Prod (its CloudFormation template and zip: code and
+# configuration together) through the same change-set checks.
+# Database migrations applied by Deploy Prod stay applied; they are additive, so the previous code keeps working
+# against the newer schema.
+
+on:
+  workflow_dispatch:
+    inputs:
+      releases_back:
+        description: "Number of releases to roll back (1 = the release before the newest one). Ignored when release_id is set"
+        required: false
+        default: "1"
+        type: string
+      release_id:
+        description: "Or: the exact release id to redeploy (Deploy Prod logs 'recorded release <id>')"
+        required: false
+        default: ""
+        type: string
+      plan:
+        description: "Plan only: print the change set for the rollback without executing it"
+        type: boolean
+        default: false
+      allow_changes:
+        description: "Intentional infra changes the gate may pass, comma-separated [Add|Modify|Remove:]<ResourceType>:<LogicalId>"
+        type: string
+        default: ""
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    name: Rollback Prod
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-2
+
+      - name: Recorded releases
+        run: node deploy/deploy.mjs releases --stage Prod
+
+      - name: ${{ inputs.plan && 'Plan rollback (change set only)' || 'Roll back' }}
+        env:
+          PLAN: ${{ inputs.plan }}
+          RELEASE_ID: ${{ inputs.release_id }}
+          RELEASES_BACK: ${{ inputs.releases_back }}
+          ALLOW_CHANGES: ${{ inputs.allow_changes }}
+        run: |
+          if [ "$PLAN" != "true" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Real rollbacks only run from main; use plan=true to preview from $GITHUB_REF"
+            exit 1
+          fi
+          if [ -n "$RELEASE_ID" ]; then target=(--release "$RELEASE_ID"); else target=(--back "${RELEASES_BACK:-1}"); fi
+          node deploy/deploy.mjs rollback --stage Prod "${target[@]}" --allow-changes "$ALLOW_CHANGES" $([ "$PLAN" = "true" ] && echo --plan)
+
+      - name: Verify
+        if: ${{ !inputs.plan }}
+        run: |
+          body=$(curl -fsS https://api.lessons.church/health)
+          echo "$body"

@@ -117,7 +117,7 @@ export const zipBundles = async (event, context) => {
   }
 };
 
-// Applies pending database migrations. The deploy workflows invoke this after `serverless deploy`;
+// Applies pending database migrations. The deploy workflow invokes this after `node deploy/deploy.mjs deploy`;
 // the prod database is VPC-only, so the GitHub runner can't run `yarn migrate` itself.
 export const migrate = async () => {
   await checkInit();

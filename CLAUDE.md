@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LessonsApi is the Node.js/TypeScript backend for Lessons.church. Express.js with Inversify dependency injection, Kysely over MySQL, deployed to AWS Lambda via the Serverless Framework. Uses Yarn (Berry) — npm/pnpm installs are blocked by a preinstall check.
+LessonsApi is the Node.js/TypeScript backend for Lessons.church. Express.js with Inversify dependency injection, Kysely over MySQL, deployed to AWS Lambda with a plain CloudFormation template (`deploy/`). Uses Yarn (Berry) — npm/pnpm installs are blocked by a preinstall check.
 
 ## Common Commands
 
@@ -38,9 +38,9 @@ yarn reset-demo          # Drop + recreate the lessons DB and reload demo data (
 ```
 
 ### Deployment
+Prod is the only stage, deployed from GitHub Actions only (`Deploy Prod`, on a release or a manual run; `Rollback Prod` to go back). See README "Deploying".
 ```bash
-yarn deploy-staging      # Build and deploy to staging
-yarn deploy-prod         # Build and deploy to production
+yarn deploy-package      # Build + zip + render the template into .deploy/ (no AWS access)
 ```
 
 ## Architecture
@@ -61,7 +61,7 @@ yarn deploy-prod         # Build and deploy to production
 - Local secrets in `.env` (`CONNECTION_STRING`, `JWT_SECRET`, ...); AWS Parameter Store in deployed environments
 
 ### AWS Integration
-- Lambda via Serverless Framework (`serverless.yml`); the `zipBundles` scheduled function runs every 5 minutes via `lambda.zipBundles` (not the HTTP route)
+- Lambda via CloudFormation (`deploy/template.json`, deployed by `deploy/deploy.mjs` from the Deploy Prod workflow; see README "Deploying"); the `zipBundles` scheduled function runs every 5 minutes via `lambda.zipBundles` (not the HTTP route)
 - S3 for file storage, Elastic Transcoder for webm generation
 
 ## Development Setup

@@ -4,7 +4,7 @@ An origin-response function on the `content.lessons.church` CloudFront distribut
 
 LessonsApp added `&download=1` to download links in 2021 and stopped in January 2024 (commit `d67b229`, it broke Vimeo links). Older links still on the web may use it.
 
-It is not part of `serverless.yml` and is deployed by hand in AWS:
+It is not part of `deploy/template.json` and is deployed by hand in AWS:
 
 1. In **us-east-1** (Lambda@Edge requires it), create a new function on Node.js 26 (`nodejs26.x`) and paste in `index.mjs`. Use the existing function's execution role, or a role trusted by both `lambda.amazonaws.com` and `edgelambda.amazonaws.com`.
 2. Publish a version (Lambda@Edge can't use `$LATEST`).
