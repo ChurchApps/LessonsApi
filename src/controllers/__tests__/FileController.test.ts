@@ -16,7 +16,8 @@ mock.module("../LessonsBaseController", {
   }
 });
 mock.module("@churchapps/apihelper", { exports: { AwsHelper, FileStorageHelper } });
-mock.module("../../helpers", { exports: { Environment: { fileStore: "disk", contentRoot: "" } } });
+const Environment = { fileStore: "disk", contentRoot: "" };
+mock.module("../../helpers", { exports: { Environment } });
 
 const { FileController } = await import("../FileController");
 
@@ -161,7 +162,7 @@ describe("FileController content ownership", () => {
 
     const res = await controller.save(asRequest({ body: [{ contentType: "addOn", contentId: "ownAddOn", fileName: "x.png", fileType: "image/png", fileContents: "data:image/png;base64,AAAA" }] }), noResponse) as File[];
 
-    assert.ok(callArgs(FileStorageHelper.store).some(a => a.length === 3 && a[0] === "/files/addOn/ownAddOn/x.png" && a[1] === "image/png" && Buffer.isBuffer(a[2])));
+    assert.ok(callArgs(FileStorageHelper.store).some(a => a.length === 4 && a[0] === "/files/addOn/ownAddOn/x.png" && a[1] === "image/png" && Buffer.isBuffer(a[2])));
     assert.strictEqual(res[0].churchId, "c1");
   });
 
@@ -173,7 +174,7 @@ describe("FileController content ownership", () => {
     await controller.save(asRequest({ body: [{ id: "f1", contentType: "addOn", contentId: "ownAddOn", fileName: "new.png", fileType: "image/png", fileContents: "data:image/png;base64,AAAA" }] }), noResponse);
 
     assert.strictEqual(FileStorageHelper.remove.mock.callCount(), 0);
-    assert.ok(callArgs(FileStorageHelper.store).some(a => a.length === 3 && a[0] === "/files/addOn/ownAddOn/new.png" && a[1] === "image/png" && Buffer.isBuffer(a[2])));
+    assert.ok(callArgs(FileStorageHelper.store).some(a => a.length === 4 && a[0] === "/files/addOn/ownAddOn/new.png" && a[1] === "image/png" && Buffer.isBuffer(a[2])));
   });
 
   it("replacing a file removes the church's old object in the same folder", async () => {
@@ -194,6 +195,61 @@ describe("FileController content ownership", () => {
 
     assert.strictEqual(res.status, 401);
     assert.strictEqual(AwsHelper.S3PresignedUrl.mock.callCount(), 0);
+  });
+});
+
+// Lesson files are served by public URL, so every write path asks apihelper for public-read (apihelper >= 1.2
+// keeps non-media types such as .pptx private unless the caller opts in).
+describe("FileController keeps lesson files public", () => {
+  const PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  const repos = () => asRepositories({
+    addOn: { load: mock.fn(async () => ({ id: "ownAddOn", churchId: "c1" })) },
+    lesson: { load: mock.fn(async () => undefined) },
+    study: { load: mock.fn(async () => undefined) },
+    program: { load: mock.fn(async () => undefined) },
+    resource: { load: mock.fn(async () => ({ id: "r1", bundleId: "b1" })) },
+    bundle: { load: mock.fn(async () => ({ id: "b1", contentType: "lesson", contentId: "l1" })) },
+    file: { save: mock.fn(async (f: File) => f) }
+  });
+
+  beforeEach(() => {
+    reset(FileStorageHelper.store);
+    AwsHelper.S3PresignedUrl.mock.resetCalls();
+    Environment.fileStore = "S3";
+  });
+
+  it("presigns a resource upload (postUrl) as public", async () => {
+    const controller = makeController({ churchId: "c1", checkAccess: () => true });
+    controller.repositories = repos();
+    try {
+      await controller.getUploadUrl(asRequest({ body: { resourceId: "r1", fileName: "deck.pptx" } }), noResponse);
+    } finally { Environment.fileStore = "disk"; }
+
+    assert.deepStrictEqual(callArgs(AwsHelper.S3PresignedUrl), [["/files/lesson/l1/r1/deck.pptx", undefined, undefined, { public: true }]]);
+  });
+
+  it("presigns a content upload (postUrl/content) as public", async () => {
+    const controller = makeController({ churchId: "c1", checkAccess: () => true });
+    controller.repositories = repos();
+    try {
+      await controller.getUploadUrManual("addOn", "ownAddOn", asRequest({ body: { fileName: "notes.docx" } }), noResponse);
+    } finally { Environment.fileStore = "disk"; }
+
+    assert.deepStrictEqual(callArgs(AwsHelper.S3PresignedUrl), [["/files/addOn/ownAddOn/notes.docx", undefined, undefined, { public: true }]]);
+  });
+
+  it("stores a base64 upload as public", async () => {
+    Environment.fileStore = "disk";
+    const controller = makeController({ churchId: "c1", checkAccess: () => true });
+    controller.repositories = repos();
+
+    await controller.save(asRequest({ body: [{ resourceId: "r1", fileName: "deck.pptx", fileType: PPTX, fileContents: "data:" + PPTX + ";base64,AAAA" }] }), noResponse);
+
+    const args = callArgs(FileStorageHelper.store);
+    assert.strictEqual(args.length, 1);
+    assert.strictEqual(args[0][0], "/files/lesson/l1/r1/deck.pptx");
+    assert.strictEqual(args[0][1], PPTX);
+    assert.deepStrictEqual(args[0][3], { public: true });
   });
 });
 

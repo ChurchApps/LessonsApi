@@ -60,7 +60,7 @@ export class TranscodeHelper {
 
       const finalThumbName = thumbName ? webmName.replace(".webm", "-thumb.png") : "";
 
-      if (thumbName) await AwsHelper.S3Rename(webmPath + thumbName, webmPath + finalThumbName);
+      if (thumbName) await AwsHelper.S3Rename(webmPath + thumbName, webmPath + finalThumbName, { public: true });
       await this.deleteThumbs(webmPath);
       const repo = Repositories.getCurrent();
       const resource: Resource = await repo.resource.loadWithoutChurchId(resourceId);
