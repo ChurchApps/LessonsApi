@@ -7,8 +7,8 @@
   "scripts": {
     "preinstall": "node -e \"if(!(process.env.npm_config_user_agent||'').startsWith('yarn')){console.error('\\n[LessonsApi] This project uses Yarn (Berry). Run \\'yarn install\\' instead of npm/pnpm.\\n');process.exit(1)}\"",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
-    "exec-deploy-prod": "serverless deploy --stage Prod",
-    "deploy-prod": "yarn build && yarn exec-deploy-prod",
+    "build-runtime": "node tools/build-runtime-deps.mjs",
+    "deploy-package": "yarn build && yarn build-runtime && node deploy/deploy.mjs package --stage Prod",
     "initdb": "tsx tools/initdb.ts",
     "populateDemo": "tsx tools/initdb.ts --demo-only",
     "reset-demo": "tsx tools/reset-demo.ts",
@@ -30,8 +30,7 @@
     "dev:old": "nodemon --watch src -e ts,ejs --exec \"yarn dev:start\"",
     "start": "node .",
     "test": "jest --coverage",
-    "test:watch": "jest --watch",
-    "serverless-local": "serverless invoke local -f api"
+    "test:watch": "jest --watch"
   },
   "keywords": [],
   "author": "Live Church Solutions",
@@ -65,8 +64,6 @@
     "eslint-plugin-unused-imports": "^4.4.1",
     "jest": "^29.7.0",
     "nodemon": "^3.1.14",
-    "serverless": "^3.40.0",
-    "serverless-plugin-utils": "^0.2.0",
     "ts-jest": "^29.2.5",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"

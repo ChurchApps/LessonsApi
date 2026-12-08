@@ -17,3 +17,44 @@ Pull requests are welcome. For major changes, please open an issue first to disc
 ## Dev Notes
 
 For uploaded files to show up when developing locally run `mklink /D content ..\LessonsApp\public\content` to create a virtual link on Windows.
+
+## Deploying
+
+Prod is the only stage. `Deploy Prod` runs when a GitHub release is created or when run manually; there is no deploy
+on push. It builds (`yarn build`, then `yarn build-runtime`, which installs only the production dependencies into
+`.deploy/runtime/` from `yarn.lock`) and runs `node deploy/deploy.mjs deploy --stage Prod`. That zips `lambda.js`,
+`package.json`, `config/`, `dist/` and the production `node_modules` into one function zip (there is no layer), and
+updates the CloudFormation stack `lessons-api-Prod` from `deploy/template.json` through a change set. Then the
+workflow invokes the `migrate` function. The change set is printed and checked first: anything other than Lambda
+code/config updates and the usual Lambda version and API Gateway deployment rotation stops the job before it
+executes. After the update the script compares every function's live configuration with the template (environment
+variables by name and hash, never values). Secrets are not in the template: the functions read them from Parameter
+Store at runtime.
+
+- Preview: run `Deploy Prod` manually with `plan` checked (works from any branch). It creates, prints and deletes the
+  change set and shows how the live functions differ from the build; nothing changes.
+- Roll back: every deploy logs `recorded release <id>` (the last 10 are kept). Run `Rollback Prod` (`releases_back`,
+  default 1, or an exact `release_id`; check `plan` to preview). It redeploys that release's template and code.
+  Database migrations stay applied.
+- `yarn deploy-package` writes the zip, the template and `.deploy/resolved-template.json` without AWS access.
+
+### Changing infrastructure (new function, timer, route)
+
+There is no `serverless.yml`: edit `deploy/template.json` directly, copying an existing block.
+
+- New function: add `<Name>LogGroup`, `<Name>LambdaFunction` (same `Code`, `Environment`, `VpcConfig`, `LoggingConfig`
+  and `Role` as the others) and `<Name>LambdaVersion` (`FunctionName: {Ref: <Name>LambdaFunction}`,
+  `CodeSha256: {Ref: CodeSha256}`; the script appends a hash to the ID), plus a `<Name>LambdaFunctionQualifiedArn`
+  output. Export the handler from `lambda.js`.
+- New timer: add `<Name>EventsRuleSchedule1` (`AWS::Events::Rule`) and `<Name>LambdaPermissionEventsRuleSchedule1`, as
+  for `ZipBundles`.
+- REST resources and methods (`AWS::ApiGateway::*`) redeploy the API stage automatically when changed.
+- `VideoPingbackLogGroup` has no `RetentionInDays` on purpose: its log group was deleted outside CloudFormation, so
+  changing that resource fails the deploy. `migrate` has no `LoggingConfig` (plain-text logs), as before.
+
+Then run `Deploy Prod` with `plan` checked from your branch. The gate fails on the new resources and lists them;
+check the printed changes are exactly what you meant, and after merging, run `Deploy Prod` from `main` with
+`allow_changes` set to those entries, comma-separated, as `[Add|Modify|Remove:]<ResourceType>:<LogicalId>` (for
+example `Add:AWS::Lambda::Function:FooLambdaFunction,Add:AWS::Logs::LogGroup:FooLogGroup`). Only the listed changes
+pass, and an entry that matches nothing fails the run. A release-triggered deploy has no `allow_changes`, so such a
+change fails at the gate there (nothing is executed): run `Deploy Prod` manually instead.

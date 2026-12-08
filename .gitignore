@@ -117,3 +117,6 @@ dist
 
 # npm is blocked (see preinstall guard); never commit an npm lockfile
 package-lock.json
+
+# Deploy build output (deploy/deploy.mjs)
+.deploy/
