@@ -1,15 +1,19 @@
-jest.mock("../../repositories", () => ({ Repositories: { getCurrent: jest.fn() } }));
-jest.mock("@churchapps/apihelper", () => ({
-  __esModule: true,
-  ArrayHelper: {
-    getIds: (items: Record<string, unknown>[], key: string) => Array.from(new Set(items.filter(i => i[key]).map(i => i[key]))),
-    getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value),
-    getOne: (items: Record<string, unknown>[], key: string, value: unknown) => (items || []).find(i => i[key] === value)
-  }
-}));
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import type { Lesson, Program, Study, Venue } from "../../models";
 
-import { LessonFeedHelper } from "../LessonFeedHelper";
-import { Lesson, Program, Study, Venue } from "../../models";
+mock.module("../../repositories", { exports: { Repositories: { getCurrent: mock.fn() } } });
+mock.module("@churchapps/apihelper", {
+  exports: {
+    ArrayHelper: {
+      getIds: (items: Record<string, unknown>[], key: string) => Array.from(new Set(items.filter(i => i[key]).map(i => i[key]))),
+      getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value),
+      getOne: (items: Record<string, unknown>[], key: string, value: unknown) => (items || []).find(i => i[key] === value)
+    }
+  }
+});
+
+const { LessonFeedHelper } = await import("../LessonFeedHelper");
 
 const takeHome = {
   bottomLine: "God keeps His promises.",
@@ -34,20 +38,20 @@ function convert(lessonOverrides: Record<string, unknown> = {}) {
 describe("LessonFeedHelper.convertToFeed take-home", () => {
   it("copies the four parent take-home fields onto FeedVenue", () => {
     const feed = convert(takeHome);
-    expect(feed.bottomLine).toBe(takeHome.bottomLine);
-    expect(feed.verse).toBe(takeHome.verse);
-    expect(feed.parentQuestion).toBe(takeHome.parentQuestion);
-    expect(feed.parentNote).toBe(takeHome.parentNote);
-    expect(feed.lessonDescription).toBe("Catalog copy about Noah.");
+    assert.strictEqual(feed.bottomLine, takeHome.bottomLine);
+    assert.strictEqual(feed.verse, takeHome.verse);
+    assert.strictEqual(feed.parentQuestion, takeHome.parentQuestion);
+    assert.strictEqual(feed.parentNote, takeHome.parentNote);
+    assert.strictEqual(feed.lessonDescription, "Catalog copy about Noah.");
   });
 
   it("leaves take-home empty when missing and does not copy description", () => {
     const feed = convert();
-    expect(feed.bottomLine).toBeUndefined();
-    expect(feed.verse).toBeUndefined();
-    expect(feed.parentQuestion).toBeUndefined();
-    expect(feed.parentNote).toBeUndefined();
-    expect(feed.lessonDescription).toBe("Catalog copy about Noah.");
+    assert.strictEqual(feed.bottomLine, undefined);
+    assert.strictEqual(feed.verse, undefined);
+    assert.strictEqual(feed.parentQuestion, undefined);
+    assert.strictEqual(feed.parentNote, undefined);
+    assert.strictEqual(feed.lessonDescription, "Catalog copy about Noah.");
   });
 });
 
@@ -65,11 +69,11 @@ describe("LessonFeedHelper.convertToFeed external video files", () => {
 
   it("marks a script play action's external video as video/mp4", () => {
     const file = convertWithVideo().sections[0].actions[0].files[0];
-    expect(file.fileType).toBe("video/mp4");
-    expect(file.streamUrl).toBe("https://vimeo.com/833687046");
+    assert.strictEqual(file.fileType, "video/mp4");
+    assert.strictEqual(file.streamUrl, "https://vimeo.com/833687046");
   });
 
   it("still marks the downloads entry as video/mp4", () => {
-    expect(convertWithVideo().downloads[0].files[0].fileType).toBe("video/mp4");
+    assert.strictEqual(convertWithVideo().downloads[0].files[0].fileType, "video/mp4");
   });
 });

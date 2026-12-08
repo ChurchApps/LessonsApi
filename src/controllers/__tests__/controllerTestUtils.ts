@@ -3,7 +3,7 @@ import { AuthenticatedUser } from "@churchapps/apihelper";
 import { Repositories } from "../../repositories";
 import { LessonsBaseController } from "../LessonsBaseController";
 
-// A stand-in for Repositories: each repository holds only the methods (usually jest mocks) a test needs.
+// A stand-in for Repositories: each repository holds only the methods (usually mock.fn mocks) a test needs.
 export type RepoMocks = { [K in keyof Repositories]?: Partial<Record<keyof Repositories[K], (...args: never[]) => unknown>> };
 
 // The parts of an express request the controllers under test read.

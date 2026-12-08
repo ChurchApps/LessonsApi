@@ -1,25 +1,32 @@
 import "reflect-metadata";
-jest.mock("../LessonsBaseController", () => ({
-  LessonsBaseController: class {
-    repositories: unknown;
-    json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
-  }
-}));
-jest.mock("@churchapps/apihelper", () => ({
-  __esModule: true,
-  ArrayHelper: { getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value) },
-  EnvironmentBase: class {},
-  AwsHelper: {},
-  FileStorageHelper: { store: jest.fn(), remove: jest.fn() }
-}));
-jest.mock("../../helpers", () => ({ __esModule: true, Environment: { contentRoot: "" }, FileStorageHelper: { store: jest.fn(), remove: jest.fn() } }));
-jest.mock("../../helpers/LessonFeedHelper", () => ({ LessonFeedHelper: {} }));
-jest.mock("../../helpers/VimeoHelper", () => ({ VimeoHelper: {} }));
-jest.mock("../../helpers/Permissions", () => ({ Permissions: { lessons: { edit: "lessons.edit" } } }));
-
-import { LessonController } from "../LessonController";
-import { Lesson, Venue } from "../../models";
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import { assertObjectContains } from "../../__tests__/assertHelpers";
+import type { Lesson, Venue } from "../../models";
 import { asRepositories, asRequest, noResponse, RepoMocks, setActionWrapper, setActionWrapperAnon } from "./controllerTestUtils";
+
+mock.module("../LessonsBaseController", {
+  exports: {
+    LessonsBaseController: class {
+      repositories: unknown;
+      json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
+    }
+  }
+});
+mock.module("@churchapps/apihelper", {
+  exports: {
+    ArrayHelper: { getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value) },
+    EnvironmentBase: class {},
+    AwsHelper: {},
+    FileStorageHelper: { store: mock.fn(), remove: mock.fn() }
+  }
+});
+mock.module("../../helpers", { exports: { Environment: { contentRoot: "" }, FileStorageHelper: { store: mock.fn(), remove: mock.fn() } } });
+mock.module("../../helpers/LessonFeedHelper", { exports: { LessonFeedHelper: {} } });
+mock.module("../../helpers/VimeoHelper", { exports: { VimeoHelper: {} } });
+mock.module("../../helpers/Permissions", { exports: { Permissions: { lessons: { edit: "lessons.edit" } } } });
+
+const { LessonController } = await import("../LessonController");
 
 // The slice of the public program tree this test reads.
 interface PublicProgramTree {
@@ -44,28 +51,28 @@ function makeController(repos: RepoMocks) {
 describe("LessonController.save", () => {
   it("persists parent take-home fields on the lesson", async () => {
     const saved: Lesson[] = [];
-    const controller = makeController({ lesson: { save: jest.fn(async (l: Lesson) => { saved.push(l); return l; }) } });
+    const controller = makeController({ lesson: { save: mock.fn(async (l: Lesson) => { saved.push(l); return l; }) } });
 
     await controller.save(asRequest({ body: [{ churchId: "SPOOFED", name: "Creation", ...takeHome }] }), noResponse);
 
-    expect(saved[0].churchId).toBe("c1");
-    expect(saved[0]).toEqual(expect.objectContaining(takeHome));
+    assert.strictEqual(saved[0].churchId, "c1");
+    assertObjectContains(saved[0], takeHome);
   });
 });
 
 describe("LessonController.getPublicForProgram", () => {
   it("includes take-home fields on each lesson in the public tree", async () => {
     const controller = makeController({
-      program: { loadPublicAll: jest.fn(async () => [{ id: "p1", name: "P", shortDescription: "about" }]) },
-      study: { loadPublicAll: jest.fn(async () => [{ id: "s1", programId: "p1", name: "S", shortDescription: "s" }]) },
-      lesson: { loadPublicAll: jest.fn(async () => [{ id: "l1", studyId: "s1", name: "Week 1", title: "The Rainbow", description: "Catalog copy", image: "img", ...takeHome }]) },
-      venue: { loadPublicAll: jest.fn(async () => [{ id: "v1", lessonId: "l1", name: "Kids" }]) }
+      program: { loadPublicAll: mock.fn(async () => [{ id: "p1", name: "P", shortDescription: "about" }]) },
+      study: { loadPublicAll: mock.fn(async () => [{ id: "s1", programId: "p1", name: "S", shortDescription: "s" }]) },
+      lesson: { loadPublicAll: mock.fn(async () => [{ id: "l1", studyId: "s1", name: "Week 1", title: "The Rainbow", description: "Catalog copy", image: "img", ...takeHome }]) },
+      venue: { loadPublicAll: mock.fn(async () => [{ id: "v1", lessonId: "l1", name: "Kids" }]) }
     });
 
     const result = await controller.getPublicForProgram(asRequest({ query: {} }), noResponse) as PublicProgramTree;
     const lesson = result.programs[0].studies[0].lessons[0];
 
-    expect(lesson).toEqual(expect.objectContaining({ id: "l1", description: "Catalog copy", ...takeHome }));
-    expect(lesson.venues[0].id).toBe("v1");
+    assertObjectContains(lesson, { id: "l1", description: "Catalog copy", ...takeHome });
+    assert.strictEqual(lesson.venues[0].id, "v1");
   });
 });

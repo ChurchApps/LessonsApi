@@ -1,14 +1,14 @@
-jest.mock("../../db", () => ({ getDb: jest.fn() }));
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  UniqueIdHelper: { shortId: () => "study_gen", isMissing: (id?: string) => !id }
-}));
+import { describe, it, afterEach, mock } from "node:test";
+import assert from "node:assert/strict";
+import type { Study } from "../../models";
+import { assertContainsEqual, assertCalledWithMatching } from "../../__tests__/assertHelpers";
 
-import { getDb } from "../../db";
-import { StudyRepository } from "../StudyRepository";
-import { Study } from "../../models";
+const mockedGetDb = mock.fn<() => unknown>();
+mock.module("../../db", { exports: { getDb: mockedGetDb } });
+mock.module("../../helpers", { exports: { UniqueIdHelper: { shortId: () => "study_gen", isMissing: (id?: string) => !id } } });
 
-const mockedGetDb = getDb as jest.Mock;
+const { StudyRepository } = await import("../StudyRepository");
+
 
 // The slice of Kysely's query builder these mocks stand in for.
 interface QueryChain {
@@ -22,29 +22,29 @@ interface QueryChain {
 }
 
 describe("StudyRepository.save", () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => mock.restoreAll());
 
   it("creates with a generated id and includes churchId", async () => {
-    const values = jest.fn().mockReturnValue({ execute: () => Promise.resolve() });
-    mockedGetDb.mockReturnValue({ insertInto: () => ({ values }) });
+    const values = mock.fn(() => ({ execute: () => Promise.resolve() }));
+    mockedGetDb.mock.mockImplementation(() => ({ insertInto: () => ({ values }) }));
 
     const study = await new StudyRepository().save({ churchId: "c1", name: "Genesis" } as Study);
 
-    expect(study.id).toBe("study_gen");
-    expect(values).toHaveBeenCalledWith(expect.objectContaining({ id: "study_gen", churchId: "c1", name: "Genesis" }));
+    assert.strictEqual(study.id, "study_gen");
+    assertCalledWithMatching(values, { id: "study_gen", churchId: "c1", name: "Genesis" });
   });
 
   it("updates scoped to id and churchId", async () => {
     const wheres: unknown[][] = [];
     const chain: QueryChain = { where: (...args: unknown[]) => { wheres.push(args); return chain; }, execute: () => Promise.resolve() };
-    const set = jest.fn().mockReturnValue(chain);
-    mockedGetDb.mockReturnValue({ updateTable: () => ({ set }) });
+    const set = mock.fn(() => chain);
+    mockedGetDb.mock.mockImplementation(() => ({ updateTable: () => ({ set }) }));
 
     await new StudyRepository().save({ id: "s1", churchId: "c1", name: "Genesis" } as Study);
 
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ name: "Genesis" }));
-    expect(wheres).toContainEqual(["id", "=", "s1"]);
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
+    assertCalledWithMatching(set, { name: "Genesis" });
+    assertContainsEqual(wheres, ["id", "=", "s1"]);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
   });
 });
 
@@ -52,20 +52,20 @@ describe("StudyRepository.delete", () => {
   it("deletes scoped to id and churchId", async () => {
     const wheres: unknown[][] = [];
     const chain: QueryChain = { where: (...args: unknown[]) => { wheres.push(args); return chain; }, execute: () => Promise.resolve([]) };
-    mockedGetDb.mockReturnValue({ deleteFrom: () => chain });
+    mockedGetDb.mock.mockImplementation(() => ({ deleteFrom: () => chain }));
 
     await new StudyRepository().delete("c1", "s1");
 
-    expect(wheres).toContainEqual(["id", "=", "s1"]);
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
+    assertContainsEqual(wheres, ["id", "=", "s1"]);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
   });
 });
 
 describe("StudyRepository id-list loads", () => {
   it("returns [] without querying when the id list is empty", async () => {
-    mockedGetDb.mockImplementation(() => { throw new Error("should not query"); });
+    mockedGetDb.mock.mockImplementation(() => { throw new Error("should not query"); });
     const repo = new StudyRepository();
-    expect(await repo.loadPublicByIds([])).toEqual([]);
-    expect(await repo.loadPublicByProgramIds([])).toEqual([]);
+    assert.deepStrictEqual(await repo.loadPublicByIds([]), []);
+    assert.deepStrictEqual(await repo.loadPublicByProgramIds([]), []);
   });
 });

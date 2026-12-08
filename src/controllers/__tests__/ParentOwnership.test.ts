@@ -1,42 +1,54 @@
 import "reflect-metadata";
-jest.mock("../LessonsBaseController", () => ({
-  LessonsBaseController: class {
-    repositories: unknown;
-    json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
-  }
-}));
-jest.mock("@churchapps/apihelper", () => ({
-  __esModule: true,
-  ArrayHelper: {},
-  EnvironmentBase: class {},
-  AwsHelper: {},
-  FileStorageHelper: { store: jest.fn(async () => {}), remove: jest.fn(async () => {}) }
-}));
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  Environment: { contentRoot: "" },
-  FilesHelper: {},
-  ZipHelper: { setBundlePendingResource: jest.fn(async () => {}), setBundlePending: jest.fn(async () => {}) }
-}));
-jest.mock("../../helpers/LessonFeedHelper", () => ({ LessonFeedHelper: {} }));
-jest.mock("../../helpers/LibraryHelper", () => ({ LibraryHelper: {} }));
-jest.mock("../../helpers/VimeoHelper", () => ({ VimeoHelper: {} }));
-jest.mock("../../helpers/TranscodeHelper", () => ({ TranscodeHelper: { createWebms: jest.fn(async () => {}) } }));
-jest.mock("../../helpers/Permissions", () => ({ Permissions: { lessons: { edit: "lessons.edit" }, schedules: { edit: "schedules.edit" } } }));
-
-import { ActionController } from "../ActionController";
-import { AssetController } from "../AssetController";
-import { LessonController } from "../LessonController";
-import { StudyController } from "../StudyController";
-import { RoleController } from "../RoleController";
-import { ResourceController } from "../ResourceController";
-import { ScheduleController } from "../ScheduleController";
-import { SectionController } from "../SectionController";
-import { VariantController } from "../VariantController";
-import { VenueController } from "../VenueController";
-import express from "express";
-import { LessonsBaseController } from "../LessonsBaseController";
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import type express from "express";
+import type { LessonsBaseController } from "../LessonsBaseController";
+import { assertCalledWithMatching } from "../../__tests__/assertHelpers";
 import { asRepositories, asRequest, JsonResult, noResponse, RepoMocks, setActionWrapper } from "./controllerTestUtils";
+
+mock.module("../LessonsBaseController", {
+  exports: {
+    LessonsBaseController: class {
+      repositories: unknown;
+      json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
+    }
+  }
+});
+mock.module("@churchapps/apihelper", {
+  exports: {
+    ArrayHelper: {},
+    EnvironmentBase: class {},
+    AwsHelper: {},
+    FileStorageHelper: { store: mock.fn(async () => {}), remove: mock.fn(async () => {}) }
+  }
+});
+mock.module("../../helpers", {
+  exports: {
+    Environment: { contentRoot: "" },
+    FilesHelper: {},
+    DurationHelper: {},
+    UniqueIdHelper: {},
+    FileStorageHelper: {},
+    ZipHelper: { setBundlePendingResource: mock.fn(async () => {}), setBundlePending: mock.fn(async () => {}) }
+  }
+});
+mock.module("../../helpers/LessonFeedHelper", { exports: { LessonFeedHelper: {} } });
+mock.module("../../helpers/LibraryHelper", { exports: { LibraryHelper: {} } });
+mock.module("../../helpers/VimeoHelper", { exports: { VimeoHelper: {} } });
+mock.module("../../helpers/TranscodeHelper", { exports: { TranscodeHelper: { createWebms: mock.fn(async () => {}) } } });
+mock.module("../../helpers/Permissions", { exports: { Permissions: { lessons: { edit: "lessons.edit" }, schedules: { edit: "schedules.edit" } } } });
+
+const { ActionController } = await import("../ActionController");
+const { AssetController } = await import("../AssetController");
+const { LessonController } = await import("../LessonController");
+const { StudyController } = await import("../StudyController");
+const { RoleController } = await import("../RoleController");
+const { ResourceController } = await import("../ResourceController");
+const { ScheduleController } = await import("../ScheduleController");
+const { SectionController } = await import("../SectionController");
+const { VariantController } = await import("../VariantController");
+const { VenueController } = await import("../VenueController");
+
 
 // Every controller under test saves an array of child records.
 type SavingController = LessonsBaseController & { save: (req: express.Request, res: express.Response) => Promise<unknown> };
@@ -46,20 +58,20 @@ const au = { churchId: "c1", checkAccess: () => true };
 
 // c1 owns program p1, study st1, lesson l1, venue v1, section s1, role r1, resource res1, bundle b1, classroom cl1; everything ending in "Other" belongs to c2.
 function makeRepos() {
-  const save = jest.fn(async <T>(x: T) => x);
+  const save = mock.fn(async <T>(x: T) => x);
   return {
-    program: { load: jest.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "p1" ? { id, churchId } : undefined)) },
-    study: { load: jest.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "st1" ? { id, churchId } : undefined)), save },
-    lesson: { load: jest.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "l1" ? { id, churchId } : undefined)), save },
-    resource: { load: jest.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "res1" ? { id, churchId } : undefined)), save },
-    bundle: { load: jest.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "b1" ? { id, churchId } : undefined)) },
+    program: { load: mock.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "p1" ? { id, churchId } : undefined)) },
+    study: { load: mock.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "st1" ? { id, churchId } : undefined)), save },
+    lesson: { load: mock.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "l1" ? { id, churchId } : undefined)), save },
+    resource: { load: mock.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "res1" ? { id, churchId } : undefined)), save },
+    bundle: { load: mock.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "b1" ? { id, churchId } : undefined)) },
     asset: { save },
     variant: { save },
-    classroom: { load: jest.fn(async (id: string) => (id === "cl1" ? { id, churchId: "c1" } : id === "clOther" ? { id, churchId: "c2" } : undefined)) },
+    classroom: { load: mock.fn(async (id: string) => (id === "cl1" ? { id, churchId: "c1" } : id === "clOther" ? { id, churchId: "c2" } : undefined)) },
     schedule: { save },
-    venue: { load: jest.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "v1" ? { id, churchId } : undefined)), save },
-    section: { load: jest.fn(async (id: string) => (id === "s1" ? { id, churchId: "c1" } : id === "sOther" ? { id, churchId: "c2" } : undefined)), save },
-    role: { load: jest.fn(async (id: string) => (id === "r1" ? { id, churchId: "c1" } : id === "rOther" ? { id, churchId: "c2" } : undefined)), save },
+    venue: { load: mock.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "v1" ? { id, churchId } : undefined)), save },
+    section: { load: mock.fn(async (id: string) => (id === "s1" ? { id, churchId: "c1" } : id === "sOther" ? { id, churchId: "c2" } : undefined)), save },
+    role: { load: mock.fn(async (id: string) => (id === "r1" ? { id, churchId: "c1" } : id === "rOther" ? { id, churchId: "c2" } : undefined)), save },
     action: { save }
   };
 }
@@ -88,16 +100,20 @@ const cases: [string, new () => SavingController, SaveRepoName, Record<string, s
 ];
 
 describe("lesson children must hang off the caller's own parents", () => {
-  it.each(cases)("refuses a save of an %s", async (_name, Ctor, repoName, foreign) => {
-    const repos = makeRepos();
-    const res = await make(Ctor, repos).save(asRequest({ body: [{ ...foreign }] }), noResponse) as JsonResult;
-    expect(res.status).toBe(404);
-    expect(repos[repoName].save).not.toHaveBeenCalled();
-  });
+  for (const [name, Ctor, repoName, foreign] of cases) {
+    it(`refuses a save of an ${name}`, async () => {
+      const repos = makeRepos();
+      const res = await make(Ctor, repos).save(asRequest({ body: [{ ...foreign }] }), noResponse) as JsonResult;
+      assert.strictEqual(res.status, 404);
+      assert.strictEqual(repos[repoName].save.mock.callCount(), 0);
+    });
+  }
 
-  it.each(cases)("still saves when the %s is replaced by an owned parent", async (_name, Ctor, repoName, _foreign, owned) => {
-    const repos = makeRepos();
-    await make(Ctor, repos).save(asRequest({ body: [{ ...owned }] }), noResponse);
-    expect(repos[repoName].save).toHaveBeenCalledWith(expect.objectContaining({ ...owned, churchId: "c1" }));
-  });
+  for (const [name, Ctor, repoName, , owned] of cases) {
+    it(`still saves when the ${name} is replaced by an owned parent`, async () => {
+      const repos = makeRepos();
+      await make(Ctor, repos).save(asRequest({ body: [{ ...owned }] }), noResponse);
+      assertCalledWithMatching(repos[repoName].save, { ...owned, churchId: "c1" });
+    });
+  }
 });

@@ -1,13 +1,12 @@
-jest.mock("../../db", () => ({ getDb: jest.fn() }));
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  UniqueIdHelper: { shortId: () => "file_gen", isMissing: (id?: string) => !id }
-}));
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import { assertContainsEqual } from "../../__tests__/assertHelpers";
 
-import { getDb } from "../../db";
-import { FileRepository } from "../FileRepository";
+const mockedGetDb = mock.fn<() => unknown>();
+mock.module("../../db", { exports: { getDb: mockedGetDb } });
+mock.module("../../helpers", { exports: { UniqueIdHelper: { shortId: () => "file_gen", isMissing: (id?: string) => !id } } });
 
-const mockedGetDb = getDb as jest.Mock;
+const { FileRepository } = await import("../FileRepository");
 
 // The slice of Kysely's query builder these mocks stand in for.
 interface QueryChain {
@@ -25,11 +24,11 @@ describe("FileRepository.cleanUp", () => {
     const wheres: unknown[][] = [];
     const sub: QueryChain = { select: () => sub, where: () => sub, unionAll: () => sub };
     const chain: QueryChain = { where: (...args: unknown[]) => { wheres.push(args); return chain; }, execute: () => Promise.resolve([]) };
-    mockedGetDb.mockReturnValue({ deleteFrom: () => chain, selectFrom: () => sub });
+    mockedGetDb.mock.mockImplementation(() => ({ deleteFrom: () => chain, selectFrom: () => sub }));
 
     await new FileRepository().cleanUp("c1");
 
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
-    expect(wheres.some((w: unknown[]) => w[0] === "id" && w[1] === "not in")).toBe(true);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
+    assert.strictEqual(wheres.some((w: unknown[]) => w[0] === "id" && w[1] === "not in"), true);
   });
 });

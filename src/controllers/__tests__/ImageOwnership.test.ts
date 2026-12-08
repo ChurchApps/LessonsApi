@@ -1,34 +1,41 @@
 import "reflect-metadata";
-jest.mock("../LessonsBaseController", () => ({
-  LessonsBaseController: class {
-    repositories: unknown;
-    json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
-  }
-}));
-jest.mock("@churchapps/apihelper", () => ({
-  __esModule: true,
-  ArrayHelper: {},
-  EnvironmentBase: class {},
-  AwsHelper: {},
-  FileStorageHelper: { store: jest.fn(async () => {}), remove: jest.fn(async () => {}) }
-}));
-jest.mock("../../helpers", () => {
-  const { FileStorageHelper } = jest.requireMock("@churchapps/apihelper");
-  return { __esModule: true, Environment: { contentRoot: "" }, FileStorageHelper };
-});
-jest.mock("../../helpers/LessonFeedHelper", () => ({ LessonFeedHelper: {} }));
-jest.mock("../../helpers/LibraryHelper", () => ({ LibraryHelper: {} }));
-jest.mock("../../helpers/VimeoHelper", () => ({ VimeoHelper: {} }));
-jest.mock("../../helpers/Permissions", () => ({ Permissions: { lessons: { edit: "lessons.edit" } } }));
-
-import { FileStorageHelper } from "@churchapps/apihelper";
-import { LessonController } from "../LessonController";
-import { StudyController } from "../StudyController";
-import { ProgramController } from "../ProgramController";
-import { AddOnController } from "../AddOnController";
-import express from "express";
-import { LessonsBaseController } from "../LessonsBaseController";
+import { describe, it, beforeEach, mock } from "node:test";
+import assert from "node:assert/strict";
+import type express from "express";
+import type { LessonsBaseController } from "../LessonsBaseController";
+import { assertCalledWith, callArgs } from "../../__tests__/assertHelpers";
 import { asRepositories, asRequest, JsonResult, noResponse, RepoMocks, setActionWrapper } from "./controllerTestUtils";
+
+const FileStorageHelper = { store: mock.fn(async (..._args: unknown[]) => {}), remove: mock.fn(async (..._args: unknown[]) => {}) };
+mock.module("../LessonsBaseController", {
+  exports: {
+    LessonsBaseController: class {
+      repositories: unknown;
+      json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
+    }
+  }
+});
+mock.module("@churchapps/apihelper", {
+  exports: {
+    ArrayHelper: {},
+    EnvironmentBase: class {},
+    AwsHelper: {},
+    FileStorageHelper
+  }
+});
+mock.module("../../helpers", { exports: { Environment: { contentRoot: "" }, FileStorageHelper } });
+mock.module("../../helpers/LessonFeedHelper", { exports: { LessonFeedHelper: {} } });
+mock.module("../../helpers/LibraryHelper", { exports: { LibraryHelper: {} } });
+mock.module("../../helpers/VimeoHelper", { exports: { VimeoHelper: {} } });
+mock.module("../../helpers/Permissions", { exports: { Permissions: { lessons: { edit: "lessons.edit" } } } });
+
+const { LessonController } = await import("../LessonController");
+const { StudyController } = await import("../StudyController");
+const { ProgramController } = await import("../ProgramController");
+const { AddOnController } = await import("../AddOnController");
+
+// Like expect.anything(): any value but null or undefined.
+const isAnything = (v: unknown) => v !== null && v !== undefined;
 
 // The controllers under test all save and delete records that carry an image.
 type ImageController = LessonsBaseController & {
@@ -48,19 +55,19 @@ function makeController(ControllerClass: new () => ImageController, repos: RepoM
 // Repos where "own" belongs to church c1 and "victim" belongs to another church.
 function churchScopedRepo() {
   return {
-    load: jest.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "own" ? { id, churchId } : undefined)),
-    save: jest.fn(async <T>(x: T) => x),
-    delete: jest.fn(async () => {}),
-    loadByStudyId: jest.fn(async () => []),
-    loadByProgramId: jest.fn(async () => [])
+    load: mock.fn(async (churchId: string, id: string) => (churchId === "c1" && id === "own" ? { id, churchId } : undefined)),
+    save: mock.fn(async <T>(x: T) => x),
+    delete: mock.fn(async () => {}),
+    loadByStudyId: mock.fn(async () => []),
+    loadByProgramId: mock.fn(async () => [])
   };
 }
 
 function addOnRepo() {
   return {
-    load: jest.fn(async (id: string) => ({ own: { id, churchId: "c1" }, victim: { id, churchId: "c2" } } as Record<string, { id: string; churchId: string }>)[id]),
-    save: jest.fn(async <T>(x: T) => x),
-    delete: jest.fn(async () => {})
+    load: mock.fn(async (id: string) => ({ own: { id, churchId: "c1" }, victim: { id, churchId: "c2" } } as Record<string, { id: string; churchId: string }>)[id]),
+    save: mock.fn(async <T>(x: T) => x),
+    delete: mock.fn(async () => {})
   };
 }
 
@@ -70,7 +77,7 @@ function makeRepos() {
     study: churchScopedRepo(),
     program: churchScopedRepo(),
     addOn: addOnRepo(),
-    resource: { loadByContentTypeId: jest.fn(async () => []) }
+    resource: { loadByContentTypeId: mock.fn(async () => []) }
   };
 }
 
@@ -83,41 +90,49 @@ const cases = [
 
 describe("image writes only touch the church's own content", () => {
   beforeEach(() => {
-    (FileStorageHelper.store as jest.Mock).mockClear();
-    (FileStorageHelper.remove as jest.Mock).mockClear();
+    FileStorageHelper.store.mock.resetCalls();
+    FileStorageHelper.remove.mock.resetCalls();
   });
 
-  it.each(cases)("$name save refuses to replace another church's image", async ({ Controller, folder }) => {
-    const controller = makeController(Controller, makeRepos());
+  for (const { name, Controller, folder } of cases) {
+    it(`${name} save refuses to replace another church's image`, async () => {
+      const controller = makeController(Controller, makeRepos());
 
-    const res = await controller.save(asRequest({ body: [{ id: "victim", image }] }), noResponse) as JsonResult;
+      const res = await controller.save(asRequest({ body: [{ id: "victim", image }] }), noResponse) as JsonResult;
 
-    expect(res.status).toBe(404);
-    expect(FileStorageHelper.store).not.toHaveBeenCalledWith("/" + folder + "/victim.png", expect.anything(), expect.anything());
-  });
+      assert.strictEqual(res.status, 404);
+      assert.ok(!callArgs(FileStorageHelper.store).some(a => a.length === 3 && a[0] === "/" + folder + "/victim.png" && isAnything(a[1]) && isAnything(a[2])));
+    });
+  }
 
-  it.each(cases)("$name save still replaces the church's own image", async ({ Controller, folder }) => {
-    const controller = makeController(Controller, makeRepos());
+  for (const { name, Controller, folder } of cases) {
+    it(`${name} save still replaces the church's own image`, async () => {
+      const controller = makeController(Controller, makeRepos());
 
-    await controller.save(asRequest({ body: [{ id: "own", image }] }), noResponse);
+      await controller.save(asRequest({ body: [{ id: "own", image }] }), noResponse);
 
-    expect(FileStorageHelper.store).toHaveBeenCalledWith("/" + folder + "/own.png", "image/png", expect.any(Buffer));
-  });
+      assert.ok(callArgs(FileStorageHelper.store).some(a => a.length === 3 && a[0] === "/" + folder + "/own.png" && a[1] === "image/png" && Buffer.isBuffer(a[2])));
+    });
+  }
 
-  it.each(cases.filter((c) => c.name !== "addOn"))("$name delete leaves another church's image alone", async ({ Controller, folder }) => {
-    const controller = makeController(Controller, makeRepos());
+  for (const { name, Controller, folder } of cases.filter((c) => c.name !== "addOn")) {
+    it(`${name} delete leaves another church's image alone`, async () => {
+      const controller = makeController(Controller, makeRepos());
 
-    const res = await controller.delete("victim", asRequest(), noResponse) as JsonResult;
+      const res = await controller.delete("victim", asRequest(), noResponse) as JsonResult;
 
-    expect(res.status).toBe(404);
-    expect(FileStorageHelper.remove).not.toHaveBeenCalledWith("/" + folder + "/victim.png");
-  });
+      assert.strictEqual(res.status, 404);
+      assert.ok(!callArgs(FileStorageHelper.remove).some(a => a.length === 1 && a[0] === "/" + folder + "/victim.png"));
+    });
+  }
 
-  it.each(cases.filter((c) => c.name !== "addOn"))("$name delete still removes the church's own image", async ({ Controller, folder }) => {
-    const controller = makeController(Controller, makeRepos());
+  for (const { name, Controller, folder } of cases.filter((c) => c.name !== "addOn")) {
+    it(`${name} delete still removes the church's own image`, async () => {
+      const controller = makeController(Controller, makeRepos());
 
-    await controller.delete("own", asRequest(), noResponse);
+      await controller.delete("own", asRequest(), noResponse);
 
-    expect(FileStorageHelper.remove).toHaveBeenCalledWith("/" + folder + "/own.png");
-  });
+      assertCalledWith(FileStorageHelper.remove, "/" + folder + "/own.png");
+    });
+  }
 });

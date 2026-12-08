@@ -1,14 +1,14 @@
-jest.mock("../../db", () => ({ getDb: jest.fn() }));
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  UniqueIdHelper: { shortId: () => "dl_gen", isMissing: (id?: string) => !id }
-}));
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import type { Download } from "../../models";
+import { assertContainsEqual, assertCalledWithMatching } from "../../__tests__/assertHelpers";
 
-import { getDb } from "../../db";
-import { DownloadRepository } from "../DownloadRepository";
-import { Download } from "../../models";
+const mockedGetDb = mock.fn<() => unknown>();
+mock.module("../../db", { exports: { getDb: mockedGetDb } });
+mock.module("../../helpers", { exports: { UniqueIdHelper: { shortId: () => "dl_gen", isMissing: (id?: string) => !id } } });
 
-const mockedGetDb = getDb as jest.Mock;
+const { DownloadRepository } = await import("../DownloadRepository");
+
 
 // The slice of Kysely's query builder these mocks stand in for.
 interface QueryChain {
@@ -23,26 +23,27 @@ interface QueryChain {
 
 describe("DownloadRepository.save", () => {
   it("creates with a generated id and churchId", async () => {
-    const values = jest.fn().mockReturnValue({ execute: () => Promise.resolve() });
-    mockedGetDb.mockReturnValue({ insertInto: () => ({ values }) });
+    const values = mock.fn(() => ({ execute: () => Promise.resolve() }));
+    mockedGetDb.mock.mockImplementation(() => ({ insertInto: () => ({ values }) }));
 
     const download = await new DownloadRepository().save({ churchId: "c1", lessonId: "l1", userId: "u1" } as Download);
 
-    expect(download.id).toBe("dl_gen");
-    expect(values).toHaveBeenCalledWith(expect.objectContaining({ id: "dl_gen", churchId: "c1", lessonId: "l1", userId: "u1" }));
+    assert.strictEqual(download.id, "dl_gen");
+    assertCalledWithMatching(values, { id: "dl_gen", churchId: "c1", lessonId: "l1", userId: "u1" });
   });
 
   it("updates scoped to id and churchId", async () => {
     const wheres: unknown[][] = [];
     const chain: QueryChain = { where: (...args: unknown[]) => { wheres.push(args); return chain; }, execute: () => Promise.resolve() };
-    const set = jest.fn().mockReturnValue(chain);
-    mockedGetDb.mockReturnValue({ updateTable: () => ({ set }) });
+    const set = mock.fn(() => chain);
+    mockedGetDb.mock.mockImplementation(() => ({ updateTable: () => ({ set }) }));
 
     await new DownloadRepository().save({ id: "d1", churchId: "c1", lessonId: "l1", userId: "u1" } as Download);
 
-    expect(set).toHaveBeenCalledWith(expect.not.objectContaining({ churchId: expect.anything() }));
-    expect(wheres).toContainEqual(["id", "=", "d1"]);
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
+    // expect.not.objectContaining({ churchId: expect.anything() }): some call's single argument has no non-null churchId.
+    assert.ok(set.mock.calls.some(c => c.arguments.length === 1 && (c.arguments[0] as { churchId?: unknown }).churchId == null), "update must not set churchId");
+    assertContainsEqual(wheres, ["id", "=", "d1"]);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
   });
 });
 
@@ -50,11 +51,11 @@ describe("DownloadRepository.delete", () => {
   it("deletes scoped to id and churchId", async () => {
     const wheres: unknown[][] = [];
     const chain: QueryChain = { where: (...args: unknown[]) => { wheres.push(args); return chain; }, execute: () => Promise.resolve([]) };
-    mockedGetDb.mockReturnValue({ deleteFrom: () => chain });
+    mockedGetDb.mock.mockImplementation(() => ({ deleteFrom: () => chain }));
 
     await new DownloadRepository().delete("c1", "d1");
 
-    expect(wheres).toContainEqual(["id", "=", "d1"]);
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
+    assertContainsEqual(wheres, ["id", "=", "d1"]);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
   });
 });

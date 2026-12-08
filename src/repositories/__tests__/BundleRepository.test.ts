@@ -1,13 +1,12 @@
-jest.mock("../../db", () => ({ getDb: jest.fn() }));
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  UniqueIdHelper: { shortId: () => "bundle_gen", isMissing: (id?: string) => !id }
-}));
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import { assertContainsEqual } from "../../__tests__/assertHelpers";
 
-import { getDb } from "../../db";
-import { BundleRepository } from "../BundleRepository";
+const mockedGetDb = mock.fn<() => unknown>();
+mock.module("../../db", { exports: { getDb: mockedGetDb } });
+mock.module("../../helpers", { exports: { UniqueIdHelper: { shortId: () => "bundle_gen", isMissing: (id?: string) => !id } } });
 
-const mockedGetDb = getDb as jest.Mock;
+const { BundleRepository } = await import("../BundleRepository");
 
 // The slice of Kysely's query builder these mocks stand in for.
 interface QueryChain {
@@ -33,21 +32,21 @@ const pendingChain = (wheres: unknown[][]) => {
 describe("BundleRepository.loadPendingUpdate", () => {
   it("filters by churchId when provided", async () => {
     const wheres: unknown[][] = [];
-    mockedGetDb.mockReturnValue({ selectFrom: () => pendingChain(wheres) });
+    mockedGetDb.mock.mockImplementation(() => ({ selectFrom: () => pendingChain(wheres) }));
 
     await new BundleRepository().loadPendingUpdate(5, "c1");
 
-    expect(wheres).toContainEqual(["pendingUpdate", "=", true]);
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
+    assertContainsEqual(wheres, ["pendingUpdate", "=", true]);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
   });
 
   it("loads all churches when churchId is omitted", async () => {
     const wheres: unknown[][] = [];
-    mockedGetDb.mockReturnValue({ selectFrom: () => pendingChain(wheres) });
+    mockedGetDb.mock.mockImplementation(() => ({ selectFrom: () => pendingChain(wheres) }));
 
     await new BundleRepository().loadPendingUpdate(5);
 
-    expect(wheres).toContainEqual(["pendingUpdate", "=", true]);
-    expect(wheres.some((w: unknown[]) => w[0] === "churchId")).toBe(false);
+    assertContainsEqual(wheres, ["pendingUpdate", "=", true]);
+    assert.strictEqual(wheres.some((w: unknown[]) => w[0] === "churchId"), false);
   });
 });

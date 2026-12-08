@@ -1,14 +1,12 @@
-jest.mock("../../db", () => ({ getDb: jest.fn() }));
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  UniqueIdHelper: { shortId: () => "gen", isMissing: (id?: string) => !id }
-}));
+import { describe, it, afterEach, mock } from "node:test";
+import { assertContainsEqual } from "../../__tests__/assertHelpers";
 
-import { getDb } from "../../db";
-import { RoleRepository } from "../RoleRepository";
-import { ActionRepository } from "../ActionRepository";
+const mockedGetDb = mock.fn<() => unknown>();
+mock.module("../../db", { exports: { getDb: mockedGetDb } });
+mock.module("../../helpers", { exports: { UniqueIdHelper: { shortId: () => "gen", isMissing: (id?: string) => !id } } });
 
-const mockedGetDb = getDb as jest.Mock;
+const { RoleRepository } = await import("../RoleRepository");
+const { ActionRepository } = await import("../ActionRepository");
 
 // The slice of Kysely's query builder these mocks stand in for.
 interface QueryChain {
@@ -32,25 +30,25 @@ const selectChain = (wheres: unknown[][]) => {
 };
 
 describe("venue content reads scope by churchId", () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => mock.restoreAll());
 
   it("loadBySectionId filters on churchId and sectionId", async () => {
     const wheres: unknown[][] = [];
-    mockedGetDb.mockReturnValue({ selectFrom: () => selectChain(wheres) });
+    mockedGetDb.mock.mockImplementation(() => ({ selectFrom: () => selectChain(wheres) }));
 
     await new RoleRepository().loadBySectionId("c1", "sec1");
 
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
-    expect(wheres).toContainEqual(["sectionId", "=", "sec1"]);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
+    assertContainsEqual(wheres, ["sectionId", "=", "sec1"]);
   });
 
   it("loadByRoleId filters on churchId and roleId", async () => {
     const wheres: unknown[][] = [];
-    mockedGetDb.mockReturnValue({ selectFrom: () => selectChain(wheres) });
+    mockedGetDb.mock.mockImplementation(() => ({ selectFrom: () => selectChain(wheres) }));
 
     await new ActionRepository().loadByRoleId("c1", "r1");
 
-    expect(wheres).toContainEqual(["churchId", "=", "c1"]);
-    expect(wheres).toContainEqual(["roleId", "=", "r1"]);
+    assertContainsEqual(wheres, ["churchId", "=", "c1"]);
+    assertContainsEqual(wheres, ["roleId", "=", "r1"]);
   });
 });
