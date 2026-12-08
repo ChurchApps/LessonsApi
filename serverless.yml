@@ -25,6 +25,12 @@ provider:
     # Silence dotenv's promotional 'tip' line on every cold start, including calls inside shared packages.
     DOTENV_CONFIG_QUIET: "true"
 
+package:
+  patterns:
+    # Dev-only configs that import devDependencies; nothing on Lambda loads them.
+    - "!eslint.config.js"
+    - "!jest.config.cjs"
+
 functions:
   api:
     handler: lambda.universal
