@@ -1,40 +1,48 @@
 import "reflect-metadata";
-jest.mock("../LessonsBaseController", () => ({
-  LessonsBaseController: class {
-    repositories: unknown;
-    json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
-  }
-}));
-jest.mock("@churchapps/apihelper", () => ({
-  __esModule: true,
-  ArrayHelper: {
-    getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value),
-    getOne: (items: Record<string, unknown>[], key: string, value: unknown) => items.find(i => i[key] === value)
-  }
-}));
-jest.mock("../../helpers", () => ({ __esModule: true, Environment: { contentRoot: "" }, DurationHelper: {} }));
-jest.mock("../../helpers/LessonFeedHelper", () => ({ LessonFeedHelper: {} }));
-jest.mock("../../helpers/LibraryHelper", () => ({ LibraryHelper: {} }));
-jest.mock("../../helpers/Permissions", () => ({ Permissions: {} }));
-jest.mock("../../helpers/PlaylistHelper", () => ({
-  PlaylistHelper: {
-    loadPlaylistFiles: jest.fn(async () => []),
-    loadPlaylistVideos: jest.fn(async () => [
-      { id: "loop", name: "Title", videoProvider: "Vimeo", videoId: "1", play720: "https://x/title.mp4", seconds: 50, loopVideo: true },
-      { id: "once", name: "Story", videoProvider: "Vimeo", videoId: "2", play720: "https://x/story.mp4", seconds: 300, loopVideo: false }
-    ])
-  }
-}));
-
-import { VenueController } from "../VenueController";
-import { PlaylistMessage } from "../../models";
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import type { PlaylistMessage } from "../../models";
 import { asRepositories, asRequest, noResponse, setActionWrapperAnon } from "./controllerTestUtils";
+
+mock.module("../LessonsBaseController", {
+  exports: {
+    LessonsBaseController: class {
+      repositories: unknown;
+      json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
+    }
+  }
+});
+mock.module("@churchapps/apihelper", {
+  exports: {
+    ArrayHelper: {
+      getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value),
+      getOne: (items: Record<string, unknown>[], key: string, value: unknown) => items.find(i => i[key] === value)
+    }
+  }
+});
+mock.module("../../helpers", { exports: { Environment: { contentRoot: "" }, DurationHelper: {} } });
+mock.module("../../helpers/LessonFeedHelper", { exports: { LessonFeedHelper: {} } });
+mock.module("../../helpers/LibraryHelper", { exports: { LibraryHelper: {} } });
+mock.module("../../helpers/Permissions", { exports: { Permissions: {} } });
+mock.module("../../helpers/PlaylistHelper", {
+  exports: {
+    PlaylistHelper: {
+      loadPlaylistFiles: mock.fn(async () => []),
+      loadPlaylistVideos: mock.fn(async () => [
+        { id: "loop", name: "Title", videoProvider: "Vimeo", videoId: "1", play720: "https://x/title.mp4", seconds: 50, loopVideo: true },
+        { id: "once", name: "Story", videoProvider: "Vimeo", videoId: "2", play720: "https://x/story.mp4", seconds: 300, loopVideo: false }
+      ])
+    }
+  }
+});
+
+const { VenueController } = await import("../VenueController");
 
 // #1430: browse mode advanced off a looping title clip after one pass because this feed sent its real length.
 const playlistFiles = async (query: Record<string, string>) => {
   const controller = new VenueController();
   setActionWrapperAnon(controller);
-  controller.logDownload = jest.fn();
+  controller.logDownload = mock.fn();
   controller.repositories = asRepositories({
     venue: { loadPublic: async () => ({ id: "v1", churchId: "c1", lessonId: "l1", name: "Venue" }) },
     lesson: { loadPublic: async () => ({ id: "l1" }) },
@@ -45,15 +53,17 @@ const playlistFiles = async (query: Record<string, string>) => {
   return (await controller.getPlaylist("v1", req, noResponse) as { messages: PlaylistMessage[] }).messages[0].files;
 };
 
-describe.each([["download", {}], ["web", { mode: "web" }]])("venue playlist external videos, %s mode", (_name, query) => {
-  it("holds a looping video for an hour, like the classroom feed", async () => {
-    const [loop] = await playlistFiles(query);
-    expect(loop.seconds).toBe(3600);
-    expect(loop.loopVideo).toBe(true);
-  });
+for (const [name, query] of [["download", {}], ["web", { mode: "web" }]] as [string, Record<string, string>][]) {
+  describe(`venue playlist external videos, ${name} mode`, () => {
+    it("holds a looping video for an hour, like the classroom feed", async () => {
+      const [loop] = await playlistFiles(query);
+      assert.strictEqual(loop.seconds, 3600);
+      assert.strictEqual(loop.loopVideo, true);
+    });
 
-  it("keeps the real length of a video that does not loop", async () => {
-    const [, once] = await playlistFiles(query);
-    expect(once.seconds).toBe(300);
+    it("keeps the real length of a video that does not loop", async () => {
+      const [, once] = await playlistFiles(query);
+      assert.strictEqual(once.seconds, 300);
+    });
   });
-});
+}

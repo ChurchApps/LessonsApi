@@ -1,21 +1,32 @@
 import "reflect-metadata";
-jest.mock("../LessonsBaseController", () => ({
-  LessonsBaseController: class {
-    repositories: unknown;
-    json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
-  }
-}));
-const queueLessonDownload = jest.fn(async (..._args: unknown[]) => {});
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  Environment: { hubspotKey: "" },
-  MauticHelper: { queueLessonDownload: (...args: unknown[]) => queueLessonDownload(...args) }
-}));
-jest.mock("../../helpers/HubspotHelper", () => ({ HubspotHelper: { lookupCompanByChurchId: jest.fn(), setProperties: jest.fn() } }));
-
-import { DownloadController } from "../DownloadController";
-import { Download } from "../../models";
+import { describe, it, beforeEach, mock } from "node:test";
+import assert from "node:assert/strict";
+import type { Download } from "../../models";
+import { assertCalledWith, callArgs } from "../../__tests__/assertHelpers";
 import { asRepositories, asRequest, noResponse, RepoMocks, setActionWrapper, TestUser } from "./controllerTestUtils";
+
+mock.module("../LessonsBaseController", {
+  exports: {
+    LessonsBaseController: class {
+      repositories: unknown;
+      json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
+    }
+  }
+});
+const queueLessonDownload = mock.fn(async (..._args: unknown[]) => {});
+mock.module("../../helpers", {
+  exports: {
+    Environment: { hubspotKey: "" },
+    MauticHelper: { queueLessonDownload: (...args: unknown[]) => queueLessonDownload(...args) }
+  }
+});
+mock.module("../../helpers/HubspotHelper", { exports: { HubspotHelper: { lookupCompanByChurchId: mock.fn(), setProperties: mock.fn() } } });
+
+const { DownloadController } = await import("../DownloadController");
+type DownloadControllerT = InstanceType<typeof DownloadController>;
+
+// Like expect.anything(): any value but null or undefined.
+const isAnything = (v: unknown) => v !== null && v !== undefined;
 
 function makeController(au: TestUser, repos: RepoMocks) {
   const controller = new DownloadController();
@@ -29,20 +40,20 @@ function req(body: Download[]) {
 }
 
 describe("DownloadController.save", () => {
-  beforeEach(() => queueLessonDownload.mockClear());
+  beforeEach(() => queueLessonDownload.mock.resetCalls());
 
   it("ignores a body churchId for another tenant", async () => {
     const saved: Download[] = [];
-    const repos = { download: { save: jest.fn(async (d: Download) => { saved.push({ ...d }); return d; }), getDownloadCount: jest.fn() } };
+    const repos = { download: { save: mock.fn(async (d: Download) => { saved.push({ ...d }); return d; }), getDownloadCount: mock.fn() } };
     const au = { churchId: "c1", id: "u1" };
     const controller = makeController(au, repos);
 
     await controller.save(req([{ churchId: "OTHER", userId: "SPOOFED", lessonId: "l1" }]), noResponse);
 
-    expect(saved[0].churchId).toBe("c1");
-    expect(saved[0].userId).toBe("u1");
-    expect(queueLessonDownload).toHaveBeenCalledWith("c1", "l1", au);
-    expect(queueLessonDownload).not.toHaveBeenCalledWith("OTHER", expect.anything(), expect.anything());
+    assert.strictEqual(saved[0].churchId, "c1");
+    assert.strictEqual(saved[0].userId, "u1");
+    assertCalledWith(queueLessonDownload, "c1", "l1", au);
+    assert.ok(!callArgs(queueLessonDownload).some(a => a.length === 3 && a[0] === "OTHER" && isAnything(a[1]) && isAnything(a[2])));
   });
 });
 
@@ -50,11 +61,11 @@ describe("DownloadController.save", () => {
 // undefined and answered 500.
 describe("DownloadController program stats date range", () => {
   const makeStats = () => {
-    const download = { geo: jest.fn(async () => []), countsByStudy: jest.fn(async () => []), uniqueChurches: jest.fn(async () => []) };
-    const repos = { program: { load: jest.fn(async () => ({ id: "prog1" })) }, download };
+    const download = { geo: mock.fn(async () => []), countsByStudy: mock.fn(async (..._args: unknown[]) => []), uniqueChurches: mock.fn(async () => []) };
+    const repos = { program: { load: mock.fn(async () => ({ id: "prog1" })) }, download };
     return { controller: makeController({ churchId: "c1", id: "u1" }, repos), download };
   };
-  const calls = (c: DownloadController) => [
+  const calls = (c: DownloadControllerT) => [
     (q: Record<string, string>) => c.geoData("prog1", asRequest({ query: q }), noResponse),
     (q: Record<string, string>) => c.programStudies("prog1", asRequest({ query: q }), noResponse),
     (q: Record<string, string>) => c.programChurches("prog1", asRequest({ query: q }), noResponse)
@@ -63,20 +74,20 @@ describe("DownloadController program stats date range", () => {
   it("answers 400 when the dates are missing or not dates", async () => {
     const { controller, download } = makeStats();
     for (const call of calls(controller)) {
-      expect(((await call({})) as { status: number }).status).toBe(400);
-      expect(((await call({ startDate: "2026-11-01" })) as { status: number }).status).toBe(400);
-      expect(((await call({ startDate: "nope", endDate: "2026-11-30" })) as { status: number }).status).toBe(400);
+      assert.strictEqual(((await call({})) as { status: number }).status, 400);
+      assert.strictEqual(((await call({ startDate: "2026-11-01" })) as { status: number }).status, 400);
+      assert.strictEqual(((await call({ startDate: "nope", endDate: "2026-11-30" })) as { status: number }).status, 400);
     }
-    expect(download.geo).not.toHaveBeenCalled();
-    expect(download.countsByStudy).not.toHaveBeenCalled();
-    expect(download.uniqueChurches).not.toHaveBeenCalled();
+    assert.strictEqual(download.geo.mock.callCount(), 0);
+    assert.strictEqual(download.countsByStudy.mock.callCount(), 0);
+    assert.strictEqual(download.uniqueChurches.mock.callCount(), 0);
   });
 
   it("queries through the end of endDate", async () => {
     const { controller, download } = makeStats();
     await controller.programStudies("prog1", asRequest({ query: { startDate: "2026-11-01", endDate: "2026-11-30" } }), noResponse);
-    const [, start, end] = download.countsByStudy.mock.calls[0] as unknown as [string, Date, Date];
-    expect(start.toISOString().slice(0, 10)).toBe("2026-11-01");
-    expect(end.getTime() - new Date("2026-11-30").getTime()).toBe(86399000);
+    const [, start, end] = download.countsByStudy.mock.calls[0].arguments as unknown as [string, Date, Date];
+    assert.strictEqual(start.toISOString().slice(0, 10), "2026-11-01");
+    assert.strictEqual(end.getTime() - new Date("2026-11-30").getTime(), 86399000);
   });
 });

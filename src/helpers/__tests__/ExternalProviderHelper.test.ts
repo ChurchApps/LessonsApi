@@ -1,18 +1,26 @@
-jest.mock("../../repositories", () => ({ Repositories: { getCurrent: jest.fn() } }));
-jest.mock("../ProviderUrlHelper", () => ({
-  fetchProviderJson: jest.fn(),
-  providerHostname: (url: string) => new URL(url).hostname
-}));
-jest.mock("@churchapps/apihelper", () => ({
-  __esModule: true,
-  ArrayHelper: { getOne: (items: Record<string, unknown>[], key: string, value: unknown) => (items || []).find(i => i[key] === value) }
-}));
+import { describe, it, beforeEach, mock } from "node:test";
+import assert from "node:assert/strict";
 
-import { ExternalProviderHelper } from "../ExternalProviderHelper";
-import { Repositories } from "../../repositories";
-import { fetchProviderJson } from "../ProviderUrlHelper";
+type FetchJson = (url: string, allowedHosts?: string[]) => Promise<unknown>;
+// Recreated before each test (Jest mockReset), so queued one-shot results never leak between tests.
+let fetchJson = mock.fn<FetchJson>();
+const getCurrent = mock.fn((): unknown => undefined);
+mock.module("../../repositories", { exports: { Repositories: { getCurrent } } });
+mock.module("../ProviderUrlHelper", {
+  exports: {
+    fetchProviderJson: (...args: Parameters<FetchJson>) => fetchJson(...args),
+    providerHostname: (url: string) => new URL(url).hostname
+  }
+});
+mock.module("@churchapps/apihelper", { exports: { ArrayHelper: { getOne: (items: Record<string, unknown>[], key: string, value: unknown) => (items || []).find(i => i[key] === value) } } });
 
-const fetchJson = fetchProviderJson as jest.Mock;
+const { ExternalProviderHelper } = await import("../ExternalProviderHelper");
+
+// Queues one result per upcoming call, in order (Jest mockResolvedValueOnce chains).
+function resolveOnce(...values: unknown[]) {
+  const start = fetchJson.mock.callCount();
+  values.forEach((v, i) => fetchJson.mock.mockImplementationOnce(async () => v, start + i));
+}
 
 const tree = {
   programs: [
@@ -35,26 +43,26 @@ const tree = {
 
 describe("ExternalProviderHelper.loadExternalData", () => {
   beforeEach(() => {
-    fetchJson.mockReset();
-    (Repositories.getCurrent as jest.Mock).mockReturnValue({ externalProvider: { loadPublic: jest.fn(async () => ({ id: "ep1", apiUrl: "https://api.lessons.church/lessons/public/tree" })) } });
+    fetchJson = mock.fn<FetchJson>();
+    getCurrent.mock.mockImplementation(() => ({ externalProvider: { loadPublic: mock.fn(async () => ({ id: "ep1", apiUrl: "https://api.lessons.church/lessons/public/tree" })) } }));
   });
 
   it("loads the tree then the venue feed on the provider host", async () => {
-    fetchJson.mockResolvedValueOnce(tree).mockResolvedValueOnce({ lessonName: "Creation" });
+    resolveOnce(tree, { lessonName: "Creation" });
     const result = await ExternalProviderHelper.loadExternalData("ep1", "p1", "s1", "l1", "v1");
-    expect(result.lessonName).toBe("Creation");
-    expect(fetchJson).toHaveBeenNthCalledWith(1, "https://api.lessons.church/lessons/public/tree");
-    expect(fetchJson).toHaveBeenNthCalledWith(2, "https://api.lessons.church/venues/public/feed/v1", ["api.lessons.church"]);
+    assert.strictEqual(result.lessonName, "Creation");
+    assert.deepStrictEqual(fetchJson.mock.calls[0].arguments, ["https://api.lessons.church/lessons/public/tree"]);
+    assert.deepStrictEqual(fetchJson.mock.calls[1].arguments, ["https://api.lessons.church/venues/public/feed/v1", ["api.lessons.church"]]);
   });
 
   it("does not fetch a venue URL when the tree request is rejected", async () => {
-    fetchJson.mockRejectedValueOnce(new Error("Provider URL host is not allowed"));
-    await expect(ExternalProviderHelper.loadExternalData("ep1", "p1", "s1", "l1", "v1")).rejects.toThrow("not allowed");
-    expect(fetchJson).toHaveBeenCalledTimes(1);
+    fetchJson.mock.mockImplementationOnce(async () => { throw new Error("Provider URL host is not allowed"); });
+    await assert.rejects(ExternalProviderHelper.loadExternalData("ep1", "p1", "s1", "l1", "v1"), /not allowed/);
+    assert.strictEqual(fetchJson.mock.callCount(), 1);
   });
 
   it("maps take-home from the venue feed when present", async () => {
-    fetchJson.mockResolvedValueOnce(tree).mockResolvedValueOnce({
+    resolveOnce(tree, {
       lessonName: "Creation",
       lessonDescription: "Catalog copy",
       bottomLine: "God keeps His promises.",
@@ -63,11 +71,11 @@ describe("ExternalProviderHelper.loadExternalData", () => {
       parentNote: "Pray together."
     });
     const result = await ExternalProviderHelper.loadExternalData("ep1", "p1", "s1", "l1", "v1");
-    expect(result.bottomLine).toBe("God keeps His promises.");
-    expect(result.verse).toBe("Genesis 9:13");
-    expect(result.parentQuestion).toBe("What promise did God keep?");
-    expect(result.parentNote).toBe("Pray together.");
-    expect(result.lessonDescription).toBe("Catalog copy");
+    assert.strictEqual(result.bottomLine, "God keeps His promises.");
+    assert.strictEqual(result.verse, "Genesis 9:13");
+    assert.strictEqual(result.parentQuestion, "What promise did God keep?");
+    assert.strictEqual(result.parentNote, "Pray together.");
+    assert.strictEqual(result.lessonDescription, "Catalog copy");
   });
 
   it("maps take-home from the tree lesson when the feed omits them", async () => {
@@ -92,12 +100,12 @@ describe("ExternalProviderHelper.loadExternalData", () => {
         }
       ]
     };
-    fetchJson.mockResolvedValueOnce(treeWithTakeHome).mockResolvedValueOnce({ lessonName: "Creation", lessonDescription: "Catalog copy" });
+    resolveOnce(treeWithTakeHome, { lessonName: "Creation", lessonDescription: "Catalog copy" });
     const result = await ExternalProviderHelper.loadExternalData("ep1", "p1", "s1", "l1", "v1");
-    expect(result.bottomLine).toBe("From the tree.");
-    expect(result.verse).toBe("John 3:16");
-    expect(result.parentQuestion).toBeUndefined();
-    expect(result.parentNote).toBeUndefined();
+    assert.strictEqual(result.bottomLine, "From the tree.");
+    assert.strictEqual(result.verse, "John 3:16");
+    assert.strictEqual(result.parentQuestion, undefined);
+    assert.strictEqual(result.parentNote, undefined);
   });
 
   it("does not invent take-home from description", async () => {
@@ -120,13 +128,13 @@ describe("ExternalProviderHelper.loadExternalData", () => {
         }
       ]
     };
-    fetchJson.mockResolvedValueOnce(treeWithDescription).mockResolvedValueOnce({ lessonName: "Creation", lessonDescription: "An introduction to Jesus' ministry." });
+    resolveOnce(treeWithDescription, { lessonName: "Creation", lessonDescription: "An introduction to Jesus' ministry." });
     const result = await ExternalProviderHelper.loadExternalData("ep1", "p1", "s1", "l1", "v1");
-    expect(result.bottomLine).toBeUndefined();
-    expect(result.verse).toBeUndefined();
-    expect(result.parentQuestion).toBeUndefined();
-    expect(result.parentNote).toBeUndefined();
-    expect(result.lessonDescription).toBe("An introduction to Jesus' ministry.");
+    assert.strictEqual(result.bottomLine, undefined);
+    assert.strictEqual(result.verse, undefined);
+    assert.strictEqual(result.parentQuestion, undefined);
+    assert.strictEqual(result.parentNote, undefined);
+    assert.strictEqual(result.lessonDescription, "An introduction to Jesus' ministry.");
   });
 });
 
@@ -141,11 +149,11 @@ describe("ExternalProviderHelper.convertToMessages", () => {
       parentNote: "Pray.",
       sections: []
     });
-    expect(result.bottomLine).toBe("God keeps His promises.");
-    expect(result.verse).toBe("Genesis 9:13");
-    expect(result.parentQuestion).toBe("Q?");
-    expect(result.parentNote).toBe("Pray.");
-    expect(result.lessonDescription).toBe("Catalog copy");
+    assert.strictEqual(result.bottomLine, "God keeps His promises.");
+    assert.strictEqual(result.verse, "Genesis 9:13");
+    assert.strictEqual(result.parentQuestion, "Q?");
+    assert.strictEqual(result.parentNote, "Pray.");
+    assert.strictEqual(result.lessonDescription, "Catalog copy");
   });
 });
 
@@ -155,7 +163,7 @@ describe("ExternalProviderHelper.mergeTakeHome", () => {
       { bottomLine: "From feed", description: "catalog" },
       { bottomLine: "From tree", verse: "John 3:16", description: "catalog" }
     );
-    expect(merged.bottomLine).toBe("From feed");
-    expect(merged.verse).toBe("John 3:16");
+    assert.strictEqual(merged.bottomLine, "From feed");
+    assert.strictEqual(merged.verse, "John 3:16");
   });
 });

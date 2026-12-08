@@ -29,8 +29,8 @@
     "dev:start": "yarn build && yarn start",
     "dev:old": "nodemon --watch src -e ts,ejs --exec \"yarn dev:start\"",
     "start": "node .",
-    "test": "jest --coverage",
-    "test:watch": "jest --watch"
+    "test": "node --import tsx --import ./src/test-setup.ts --experimental-test-module-mocks --disable-warning=ExperimentalWarning --experimental-test-coverage --test-coverage-exclude=\"src/**/__tests__/**\" --test \"src/**/__tests__/*.test.ts\"",
+    "test:watch": "node --import tsx --import ./src/test-setup.ts --experimental-test-module-mocks --disable-warning=ExperimentalWarning --test --watch \"src/**/__tests__/*.test.ts\""
   },
   "keywords": [],
   "author": "Live Church Solutions",
@@ -57,14 +57,11 @@
     "@types/archiver": "^6.0.4",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
-    "@types/jest": "^29.5.14",
     "@typescript-eslint/eslint-plugin": "^8.59.0",
     "@typescript-eslint/parser": "^8.59.0",
     "eslint": "^9.39.4",
     "eslint-plugin-unused-imports": "^4.4.1",
-    "jest": "^29.7.0",
     "nodemon": "^3.1.14",
-    "ts-jest": "^29.2.5",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
   },

@@ -1,21 +1,29 @@
 import "reflect-metadata";
-jest.mock("../LessonsBaseController", () => ({
-  LessonsBaseController: class {
-    repositories: unknown;
-    json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
-  }
-}));
-jest.mock("../../helpers", () => ({
-  __esModule: true,
-  Permissions: { lessons: { edit: "lessons.edit" } },
-  FilesHelper: { deleteBundleFolder: jest.fn(), deleteFile: jest.fn(), deleteResourceFolder: jest.fn() }
-}));
-jest.mock("../../helpers/ZipHelper", () => ({ ZipHelper: { zipPendingBundles: jest.fn(async () => {}), setBundlePending: jest.fn(async () => {}) } }));
-
-import { BundleController } from "../BundleController";
-import { ZipHelper } from "../../helpers/ZipHelper";
-import { Bundle } from "../../models";
+import { describe, it, mock } from "node:test";
+import assert from "node:assert/strict";
+import type { Bundle } from "../../models";
+import { assertCalledWith, assertCalledWithMatching } from "../../__tests__/assertHelpers";
 import { asRepositories, asRequest, JsonResult, noResponse, RepoMocks, setActionWrapper, TestUser } from "./controllerTestUtils";
+
+const ZipHelper = { zipPendingBundles: mock.fn(async (_churchId?: string) => {}), setBundlePending: mock.fn(async () => {}) };
+mock.module("../LessonsBaseController", {
+  exports: {
+    LessonsBaseController: class {
+      repositories: unknown;
+      json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
+    }
+  }
+});
+mock.module("../../helpers", {
+  exports: {
+    Permissions: { lessons: { edit: "lessons.edit" } },
+    FilesHelper: { deleteBundleFolder: mock.fn(), deleteFile: mock.fn(), deleteResourceFolder: mock.fn() }
+  }
+});
+mock.module("../../helpers/ZipHelper", { exports: { ZipHelper } });
+
+const { BundleController } = await import("../BundleController");
+
 
 function makeController(au: TestUser, repos: RepoMocks) {
   const controller = new BundleController();
@@ -30,8 +38,8 @@ describe("BundleController.zipAll", () => {
 
     const res = await controller.zipAll(asRequest(), noResponse) as JsonResult;
 
-    expect(res.status).toBe(401);
-    expect(ZipHelper.zipPendingBundles).not.toHaveBeenCalled();
+    assert.strictEqual(res.status, 401);
+    assert.strictEqual(ZipHelper.zipPendingBundles.mock.callCount(), 0);
   });
 
   it("zips only the caller's church pending bundles", async () => {
@@ -39,7 +47,7 @@ describe("BundleController.zipAll", () => {
 
     await controller.zipAll(asRequest(), noResponse);
 
-    expect(ZipHelper.zipPendingBundles).toHaveBeenCalledWith("c1");
+    assertCalledWith(ZipHelper.zipPendingBundles, "c1");
   });
 });
 
@@ -47,29 +55,29 @@ describe("BundleController.clearStuckBundles", () => {
   it("clears only the caller's church stuck bundles", async () => {
     const hourAgo = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();
     const ownStuck = { id: "b1", churchId: "c1", pendingUpdate: true, dateModified: hourAgo };
-    const save = jest.fn(async (b: Bundle) => b);
-    const loadPendingUpdate = jest.fn(async () => [ownStuck]);
+    const save = mock.fn(async (b: Bundle) => b);
+    const loadPendingUpdate = mock.fn(async (_limit: number, _churchId?: string) => [ownStuck]);
     const controller = makeController({ churchId: "c1", checkAccess: () => true }, { bundle: { loadPendingUpdate, save } });
 
     const res = await controller.clearStuckBundles(asRequest(), noResponse) as { clearedBundleIds: string[] };
 
-    expect(loadPendingUpdate).toHaveBeenCalledWith(100, "c1");
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: "b1", churchId: "c1", pendingUpdate: false }));
-    expect(res.clearedBundleIds).toEqual(["b1"]);
+    assertCalledWith(loadPendingUpdate, 100, "c1");
+    assertCalledWithMatching(save, { id: "b1", churchId: "c1", pendingUpdate: false });
+    assert.deepStrictEqual(res.clearedBundleIds, ["b1"]);
   });
 
   it("does not load or clear another church's zip jobs", async () => {
-    const loadPendingUpdate = jest.fn(async (_limit: number, churchId?: string) => {
-      expect(churchId).toBe("c1");
+    const loadPendingUpdate = mock.fn(async (_limit: number, churchId?: string) => {
+      assert.strictEqual(churchId, "c1");
       return [];
     });
-    const save = jest.fn();
+    const save = mock.fn();
     const controller = makeController({ churchId: "c1", checkAccess: () => true }, { bundle: { loadPendingUpdate, save } });
 
     const res = await controller.clearStuckBundles(asRequest(), noResponse) as { clearedCount: number };
 
-    expect(loadPendingUpdate).toHaveBeenCalledWith(100, "c1");
-    expect(save).not.toHaveBeenCalled();
-    expect(res.clearedCount).toBe(0);
+    assertCalledWith(loadPendingUpdate, 100, "c1");
+    assert.strictEqual(save.mock.callCount(), 0);
+    assert.strictEqual(res.clearedCount, 0);
   });
 });

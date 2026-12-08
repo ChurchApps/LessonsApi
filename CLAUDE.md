@@ -25,10 +25,10 @@ yarn lint:check          # ESLint check only
 
 ### Testing
 ```bash
-yarn test                # Jest unit tests with coverage
-yarn test:watch          # Jest watch mode
+yarn test                # node:test unit tests (via tsx) with coverage
+yarn test:watch          # node:test watch mode
 ```
-Tests live in `__tests__/` folders next to the code (`src/**/__tests__/*.test.ts`), mirroring the main Api's conventions: repositories/controllers are tested with a mocked `getDb()` / hand-built doubles — no real database.
+Tests live in `__tests__/` folders next to the code (`src/**/__tests__/*.test.ts`), mirroring the main Api's conventions: repositories/controllers are tested with a mocked `getDb()` / hand-built doubles — no real database. Tests use `node:test` + `node:assert`; modules are mocked with `mock.module()` (needs `--experimental-test-module-mocks`, set in the script), so the module under test is loaded with `await import()` after the mocks. Shared assertion helpers are in `src/__tests__/assertHelpers.ts`.
 
 ### Database
 ```bash
