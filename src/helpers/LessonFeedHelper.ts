@@ -27,10 +27,14 @@ export class LessonFeedHelper {
   }
 
   private static async getVenues(lessonId: string) {
-    const venues = await Repositories.getCurrent().venue.loadPublicByLessonId(lessonId);
-    const sections = await Repositories.getCurrent().section.loadByLessonId(lessonId);
-    const roles = await Repositories.getCurrent().role.loadByLessonId(lessonId);
-    const actions = await Repositories.getCurrent().action.loadByLessonId(lessonId);
+    // Four independent reads: run them together instead of one after another.
+    const repos = Repositories.getCurrent();
+    const [venues, sections, roles, actions] = await Promise.all([
+      repos.venue.loadPublicByLessonId(lessonId),
+      repos.section.loadByLessonId(lessonId),
+      repos.role.loadByLessonId(lessonId),
+      repos.action.loadByLessonId(lessonId)
+    ]);
     venues.forEach(v => this.appendSections(v, sections, roles, actions));
     return venues;
   }
@@ -54,8 +58,10 @@ export class LessonFeedHelper {
     if (resources.length === 0) return resources;
 
     const resourceIds = ArrayHelper.getIds(resources, "id");
-    const variants = await Repositories.getCurrent().variant.loadByResourceIds(resources[0].churchId, resourceIds);
-    const assets = await Repositories.getCurrent().asset.loadByResourceIds(resources[0].churchId, resourceIds);
+    const [variants, assets] = await Promise.all([
+      Repositories.getCurrent().variant.loadByResourceIds(resources[0].churchId, resourceIds),
+      Repositories.getCurrent().asset.loadByResourceIds(resources[0].churchId, resourceIds)
+    ]);
 
     const fileIds = ArrayHelper.getIds(variants, "fileId").concat(ArrayHelper.getIds(assets, "fileId"));
     const files = await Repositories.getCurrent().file.loadByIds(resources[0].churchId, fileIds);
