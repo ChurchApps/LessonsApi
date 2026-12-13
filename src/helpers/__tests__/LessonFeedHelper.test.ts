@@ -77,3 +77,68 @@ describe("LessonFeedHelper.convertToFeed external video files", () => {
     assert.strictEqual(convertWithVideo().downloads[0].files[0].fileType, "video/mp4");
   });
 });
+
+// slugAlt (the public lesson feed) sat at a 1.3 s p50 for weeks. Its venue and resource reads are independent,
+// so they must all be in flight together, and the nested result must not change.
+const { Repositories } = await import("../../repositories");
+
+describe("LessonFeedHelper.getExpandedLessonData reads", () => {
+  const getCurrent = Repositories.getCurrent as unknown as ReturnType<typeof mock.fn>;
+
+  // Reads named in `held` wait until open() is called; the rest answer at once.
+  function gatedRepos(held: string[] = []) {
+    const started: string[] = [];
+    let open: () => void = () => {};
+    const gate = new Promise<void>(r => { open = r; });
+    const read = <T>(name: string, rows: T) => async (..._args: unknown[]) => { started.push(name); if (held.includes(name)) await gate; return rows; };
+    const repos = {
+      venue: { loadPublicByLessonId: read("venues", [{ id: "v1", name: "Kids" }, { id: "v2", name: "Adults" }]) },
+      section: { loadByLessonId: read("sections", [{ id: "s1", venueId: "v1" }, { id: "s2", venueId: "v2" }, { id: "s3", venueId: "v1" }]) },
+      role: { loadByLessonId: read("roles", [{ id: "r1", sectionId: "s1" }, { id: "r2", sectionId: "s2" }]) },
+      action: { loadByLessonId: read("actions", [{ id: "a1", roleId: "r1" }, { id: "a2", roleId: "r1" }, { id: "a3", roleId: "r2" }]) },
+      bundle: { loadPublicForLesson: read("bundles", []) },
+      resource: { loadPublicForLesson: read("resources", [{ id: "res1", churchId: "c1" }, { id: "res2", churchId: "c1" }]) },
+      variant: { loadByResourceIds: read("variants", [{ id: "var1", resourceId: "res1", fileId: "f1" }]) },
+      asset: { loadByResourceIds: read("assets", [{ id: "as1", resourceId: "res2", fileId: "f2" }]) },
+      file: { loadByIds: read("files", [{ id: "f1" }, { id: "f2" }]) },
+      addOn: { loadPublicForLesson: read("addOns", []) },
+      externalVideo: { loadPublicForLesson: read("externalVideos", []) }
+    };
+    getCurrent.mock.mockImplementation(() => repos);
+    return { started, open };
+  }
+
+  const settle = () => new Promise(r => setImmediate(r));
+
+  it("starts the venue, section, role and action reads together", async () => {
+    const { started, open } = gatedRepos(["venues", "sections", "roles", "actions"]);
+    const pending = LessonFeedHelper.getExpandedLessonData({} as Program, {} as Study, { id: "l1" } as Lesson);
+    await settle();
+    for (const name of ["venues", "sections", "roles", "actions"]) assert.ok(started.includes(name), name + " not started while the first read was pending");
+    open();
+    await pending;
+  });
+
+  it("starts the variant and asset reads together", async () => {
+    const { started, open } = gatedRepos(["variants", "assets"]);
+    const pending = LessonFeedHelper.getExpandedLessonData({} as Program, {} as Study, { id: "l1" } as Lesson);
+    await settle();
+    assert.ok(started.includes("variants") && started.includes("assets"), "variants and assets did not start together: " + started.join(","));
+    open();
+    await pending;
+  });
+
+  it("nests sections, roles and actions under the right venue, and files under variants and assets", async () => {
+    gatedRepos();
+    const data = await LessonFeedHelper.getExpandedLessonData({} as Program, {} as Study, { id: "l1" } as Lesson);
+    const shape = data.venues.map(v => ({ id: v.id, sections: v.sections.map(s => ({ id: s.id, roles: s.roles.map(r => ({ id: r.id, actions: r.actions.map(a => a.id) })) })) }));
+    assert.deepStrictEqual(shape, [
+      { id: "v1", sections: [{ id: "s1", roles: [{ id: "r1", actions: ["a1", "a2"] }] }, { id: "s3", roles: [] }] },
+      { id: "v2", sections: [{ id: "s2", roles: [{ id: "r2", actions: ["a3"] }] }] }
+    ]);
+    assert.deepStrictEqual(data.resources.map(r => ({ id: r.id, variants: r.variants.map(v => v.file?.id), assets: r.assets.map(a => a.file?.id) })), [
+      { id: "res1", variants: ["f1"], assets: [] },
+      { id: "res2", variants: [], assets: ["f2"] }
+    ]);
+  });
+});
