@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { once } from "node:events";
 import { join } from "node:path";
 import { sql } from "kysely";
-import { configureStorage } from "./cutover.mjs";
+import { configureRuntime, dedicated, legacy } from "./runtime.mjs";
 import { initializeDemo } from "./demo.mjs";
 
 const fresh = () => JSON.parse(readFileSync(new URL("../template.json", import.meta.url), "utf8"));
@@ -14,36 +14,25 @@ const handlers = (template) =>
   Object.values(template.Resources)
     .filter((r) => r.Type === "AWS::Lambda::Function")
     .map((r) => r.Properties);
-function transition(live, phase, options = {}) {
-  const next = fresh();
-  configureStorage(next, phase, (name) => {
-    const variables = handlers(live).find((fn) => fn.FunctionName === name).Environment.Variables;
-    const paused = /-(videoPingback|zipBundles|migrate)$/.test(name);
-    return { variables, reservation: options[name] ?? (paused ? 0 : undefined) };
-  });
-  return next;
-}
-
-test("migration serves reads throughout and cannot open a mixed deployment", () => {
-  const mysql = fresh();
-  const locked = transition(mysql, "freeze");
-  const promoted = transition(locked, "relay");
-  const live = transition(promoted, "open");
-  for (const state of [locked, promoted]) {
-    assert.equal(state.Resources.ApiLambdaFunction.Properties.Environment.Variables.LESSONS_READ_ONLY, "1");
-    assert.throws(() => transition(state, undefined));
+test("only SQLite releases can deploy and roll back, always preserving the dedicated role", () => {
+  const live = fresh();
+  const inspect = name => handlers(live).find(fn => fn.FunctionName === name);
+  for (const adopt of [false, true]) {
+    const template = fresh();
+    configureRuntime(template, inspect, adopt);
+    assert(handlers(template).every(fn => fn.Role === (adopt ? dedicated : legacy)));
   }
-  assert.equal(live.Resources.ApiLambdaFunction.Properties.Environment.Variables.LESSONS_READ_ONLY, undefined);
-  assert(handlers(live).every((fn) => fn.Environment.Variables.LESSONS_STORAGE === "relay"));
-  assert.deepEqual(transition(locked, "abort"), mysql);
-  assert.deepEqual(transition(promoted, "fallback"), locked);
-  assert.throws(() => transition(live, "fallback"));
-  assert.throws(() => transition(mysql, "relay"));
-  assert.throws(() => transition(promoted, "abort"));
-  assert.throws(() => transition(locked, "relay", { "lessons-api-Prod-api": 0 }));
-  assert.throws(() => transition(locked, "relay", { "lessons-api-Prod-zipBundles": 1 }));
-  delete promoted.Resources.VideoPingbackLambdaFunction.Properties.Environment.Variables.LESSONS_STORAGE;
-  assert.throws(() => transition(promoted, "open"));
+  const old = fresh();
+  delete handlers(old)[0].Environment.Variables.LESSONS_STORAGE;
+  assert.throws(() => configureRuntime(old, inspect), /storage/);
+  handlers(live)[0].Role = dedicated;
+  assert.throws(() => configureRuntime(fresh(), inspect), /Mixed/);
+  handlers(live).forEach(fn => fn.Role = dedicated);
+  const release = fresh();
+  configureRuntime(release, inspect);
+  assert(handlers(release).every(fn => fn.Role === dedicated));
+  handlers(live)[1].Environment.Variables.CONNECTION_STRING = "stale";
+  assert.throws(() => configureRuntime(fresh(), inspect), /storage/);
 });
 
 test("read-only mode serves real playlists, prevents logging and rejects both web and repository writes", async (t) => {

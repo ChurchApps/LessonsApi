@@ -4,7 +4,7 @@ set -euo pipefail
 umask 077
 mode=$1
 address=$2
-[[ $mode == rehearse || $mode == activate || $mode == update ]]
+[[ $mode == update ]]
 [[ $address =~ ^10\.95\.0\.[0-9]+$ ]]
 mountpoint -q /var/lib/directory
 systemctl is-active --quiet prod-directory
@@ -13,21 +13,10 @@ data=/var/lib/directory/lessons
 snapshots=/var/lib/directory/lessons-backups
 file=$data/lessons.sqlite
 prefix=production
-if [[ $mode == rehearse ]]; then
-  prefix=bootstrap/lessons/test
-  test ! -e "$file" || grep -Fxq "BACKUP_PREFIX=$prefix" /etc/lessons
-elif [[ $mode == activate ]]; then
-  grep -Fxq BACKUP_PREFIX=bootstrap/lessons/test /etc/lessons
-else
-  grep -Fxq BACKUP_PREFIX=production /etc/lessons
-  test -s "$file"
-fi
-if [[ $mode != update ]];then
-  test -s seed.sqlite
-  bytes=$(stat -c%s seed.sqlite)
-else
-  bytes=$(stat -c%s "$file")
-fi
+grep -Fxq BACKUP_PREFIX=production /etc/lessons
+test -s "$file"
+test -s /opt/lessons/tls/server.key
+bytes=$(stat -c%s "$file")
 free=$(df -B1 --output=avail /var/lib/directory |tail -1)
 ((free > 4294967296 + 4*bytes))
 for user in lessons lessons-backup; do
@@ -39,31 +28,16 @@ install -d -o lessons-backup -g lessons-backup -m 0700 "$snapshots"
 install -m 0755 /opt/directory/node ./node
 /opt/directory/node --input-type=module - "${mode}" "$file" <<'JS'
 import {DatabaseSync,backup} from "node:sqlite";
-import {upgrade,validate} from "./schema.mjs";
-const [mode,path]=process.argv.slice(2);
-if(mode==="update"){
-  const src=new DatabaseSync(path,{readOnly:true});
-  await backup(src,"check.sqlite");
-  src.close();
-  const copy=new DatabaseSync("check.sqlite");
-  upgrade(copy); copy.close();
-}else{
-  const db=new DatabaseSync("seed.sqlite",{readOnly:true});
-  validate(db); db.close();
-}
+import {upgrade} from "./schema.mjs";
+const src=new DatabaseSync(process.argv[3],{readOnly:true});
+await backup(src,"check.sqlite");
+src.close();
+const copy=new DatabaseSync("check.sqlite");
+upgrade(copy);
+copy.close();
 JS
 if systemctl is-active --quiet lessons.service;then systemctl stop lessons.service;fi
 if systemctl is-active --quiet lessons-backups.service;then systemctl stop lessons-backups.service;fi
-if [[ $mode != update ]];then
-  # Only a rehearsal file can be replaced. Never re-seed a live worker.
-  install -o lessons -g lessons -m 0640 seed.sqlite "$file.next"
-  rm -f "$file-wal" "$file-shm" "$snapshots/lessons.weekly.time"
-  mv "$file.next" "$file"
-  if [[ $mode == rehearse ]];then
-    install -d -o root -g lessons -m 0750 /opt/lessons/tls
-    install -o root -g lessons -m 0640 tls/{client.pem,server.key,server.pem} /opt/lessons/tls/
-  fi
-fi
 rm -f "$snapshots/checkpoint.json"
 install -m 0755 node /opt/lessons/
 install -m 0644 schema.mjs worker.mjs backups.mjs gateway*.mjs /opt/lessons/

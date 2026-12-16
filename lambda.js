@@ -4,7 +4,7 @@ import { TranscodeHelper } from "./dist/helpers/TranscodeHelper.js";
 import { Environment } from "./dist/helpers/Environment.js";
 import { ZipHelper } from "./dist/helpers/ZipHelper.js";
 import { GeoHelper } from "./dist/helpers/GeoHelper.js";
-import { MigrationRunner } from "./dist/helpers/MigrationRunner.js";
+import { checkSchema } from "./dist/db/sqlite.js";
 
 let serverlessExpress;
 
@@ -117,18 +117,8 @@ export const zipBundles = async (event, context) => {
   }
 };
 
-// Applies pending database migrations. The deploy workflow invokes this after `node deploy/deploy.mjs deploy`;
-// the prod database is VPC-only, so the GitHub runner can't run `yarn migrate` itself.
+// Preserve the existing deployment hook. Only the worker upgrades the schema.
 export const migrate = async () => {
   await checkInit();
-  const { storage, checkSchema } = await import("./dist/db/sqlite.js");
-  if (storage() !== "mysql") {
-    // Only the separate worker can upgrade its schema, before it accepts traffic.
-    return { ok: true, version: await checkSchema(), applied: [], pending: [] };
-  }
-  const result = await MigrationRunner.run();
-  if (result.applied.length) console.log(`[migrate] applied ${result.applied.join(", ")}`);
-  else if (result.ok) console.log("[migrate] up to date");
-  if (result.error) console.error(`[migrate] ${result.failed ? `${result.failed} failed - ` : ""}${result.error}`);
-  return result;
+  return { ok: true, version: await checkSchema(), applied: [], pending: [] };
 };

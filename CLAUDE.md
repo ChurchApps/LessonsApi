@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LessonsApi is the Node.js/TypeScript backend for Lessons.church. Express.js with Inversify dependency injection, Kysely over MySQL, deployed to AWS Lambda with a plain CloudFormation template (`deploy/`). Uses Yarn (Berry) — npm/pnpm installs are blocked by a preinstall check.
+LessonsApi is the Node.js/TypeScript backend for Lessons.church. Express.js with Inversify dependency injection, Kysely over SQLite, deployed to AWS Lambda with a plain CloudFormation template (`deploy/`). Uses Yarn (Berry) — npm/pnpm installs are blocked by a preinstall check.
 
 ## Common Commands
 
@@ -33,7 +33,7 @@ Tests live in `__tests__/` folders next to the code (`src/**/__tests__/*.test.ts
 ### Database
 ```bash
 yarn initdb              # Create tables (migrations) and load demo data
-yarn migrate:status      # Migration status (also migrate:up / migrate:down / migrate:create)
+yarn sqlite verify <file> # Check a local SQLite database
 yarn reset-demo          # Drop + recreate the lessons DB and reload demo data (refuses non-local hosts)
 ```
 
@@ -58,7 +58,7 @@ yarn deploy-package      # Build + zip + render the template into .deploy/ (no A
 
 ### Environment Configuration
 - Environment-specific configs in `config/` (dev/demo/staging/prod/selfhost.json), loaded by `src/helpers/Environment.ts` based on `APP_ENV`
-- Local secrets in `.env` (`CONNECTION_STRING`, `JWT_SECRET`, ...); AWS Parameter Store in deployed environments
+- Local secrets in `.env` (`LESSONS_SQLITE_FILE`, `JWT_SECRET`, ...); AWS Parameter Store in deployed environments
 
 ### AWS Integration
 - Lambda via CloudFormation (`deploy/template.json`, deployed by `deploy/deploy.mjs` from the Deploy Prod workflow; see README "Deploying"); the `zipBundles` scheduled function runs every 5 minutes via `lambda.zipBundles` (not the HTTP route)
@@ -66,8 +66,8 @@ yarn deploy-package      # Build + zip + render the template into .deploy/ (no A
 
 ## Development Setup
 
-1. Create MySQL database named `lessons`
-2. Copy `dotenvsample.txt` to `.env` and configure the connection string
+1. Use a disposable local SQLite file
+2. Copy `dotenvsample.txt` to `.env` and configure the file and secrets
 3. `yarn install`
 4. `yarn initdb`
 5. `yarn dev`

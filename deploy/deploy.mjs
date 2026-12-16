@@ -15,8 +15,8 @@
 // Run `yarn build && yarn build-runtime` first (the CI workflow does). Prod is the only stage: stack lessons-api-Prod
 // in us-east-2. Zips, templates and release records go to the stack's own ServerlessDeploymentBucket under
 // cfn/lessons-api/Prod/. There are no SSM values to pass: the functions read their secrets from Parameter Store at
-// runtime (src/helpers/Environment.ts), and the only environment variables are APP_ENV and DOTENV_CONFIG_QUIET.
-import { configureStorage } from "./sqlite/cutover.mjs";
+// runtime (src/helpers/Environment.ts), and the environment is checked against the live deployment.
+import { configureRuntime } from "./sqlite/runtime.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -30,7 +30,7 @@ const REGION = process.env.AWS_REGION || "us-east-2";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const OUT = join(ROOT, ".deploy");
 // Function package: the compiled app plus the files it reads at runtime. config/ is read by apihelper's
-// EnvironmentBase (cwd/config), dist/_migrations by MigrationRunner. There is no layer: node_modules (production
+// EnvironmentBase (cwd/config), There is no layer: node_modules (production
 // dependencies only, from `yarn build-runtime`) go into the function zip, as they did under Serverless.
 const CODE_FILES = ["lambda.js", "package.json", "config", "dist"];
 const RUNTIME_DIR = ".deploy/runtime";
@@ -134,7 +134,7 @@ function zip(base, entries) {
 }
 
 function packageArtifacts() {
-  for (const f of ["dist/App.js", "dist/_migrations", "lambda.js", `${RUNTIME_DIR}/node_modules`]) {
+  for (const f of ["dist/App.js", "lambda.js", `${RUNTIME_DIR}/node_modules`]) {
     try {
       statSync(join(ROOT, f));
     } catch {
@@ -234,23 +234,13 @@ function renderTemplate(source, stage, params) {
   return { ...t, Resources: resources, Outputs: swapRefs(t.Outputs) };
 }
 
-// A regular release inherits the current backend. An old release must never
-// silently redirect traffic to the stale source after the SQLite transition.
-function currentStorage(source, phase) {
-  return configureStorage(source, phase, name => {
-    const config = aws(["lambda", "get-function-configuration", "--function-name", name]);
-    const reservation = phase ? aws(["lambda", "get-function-concurrency", "--function-name", name]).ReservedConcurrentExecutions : undefined;
-    return { variables: config.Environment.Variables, reservation };
-  });
+function inspectRuntime(name) {
+  return aws(["lambda", "get-function-configuration", "--function-name", name]);
 }
 
 function buildRelease(stage, { offline = false } = {}) {
   const source = loadSource();
-  const phase = process.env.LESSONS_CUTOVER;
-  if (phase && !offline && (process.env.GITHUB_REF !== "refs/heads/main" || process.env.GITHUB_REPOSITORY !== "ChurchApps/LessonsApi"))
-    fail("Use the guarded storage workflow");
-  if (offline) configureStorage(source, phase);
-  else currentStorage(source, phase);
+  configureRuntime(source, offline ? undefined : inspectRuntime, process.env.DEDICATED_ROLE === "true");
   const { code } = packageArtifacts();
   const params = {
     CodeS3Key: `cfn/${SERVICE}/${stage}/lessons-api-${sha256(code)}.zip`,
@@ -533,7 +523,7 @@ function planOrDeploy(stage, release, { execute, record, allowList }) {
     console.log(`  ${e.Timestamp} ${e.LogicalResourceId} ${e.ResourceStatus}${e.ResourceStatusReason ? ` (${e.ResourceStatusReason})` : ""}`);
   }
   if (waited === null || status.StackStatus !== "UPDATE_COMPLETE") fail(`stack ended in ${status.StackStatus}`);
-  if (record && !template.Resources.ApiLambdaFunction.Properties.Environment.Variables.LESSONS_READ_ONLY) {
+  if (record) {
     // Record the release (template + parameters; the zip is content-addressed) so it can be redeployed.
     const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${(process.env.GITHUB_SHA || "local").slice(0, 12)}`;
     const file = join(OUT, "release.json");
@@ -590,10 +580,7 @@ switch (cmd) {
     aws(["s3api", "get-object", "--bucket", bucket, "--key", `${releasesPrefix(stage)}${id}/release.json`, file]);
     const release = JSON.parse(readFileSync(file, "utf8"));
     const source = release.template;
-    const current = currentStorage(loadSource());
-    const handlers = Object.values(source.Resources).filter(r => r.Type === "AWS::Lambda::Function");
-    if (handlers.length !== 5 || handlers.some(r => r.Properties.Environment?.Variables?.LESSONS_READ_ONLY || (r.Properties.Environment?.Variables?.LESSONS_STORAGE ?? "mysql") !== current))
-      fail("This rollback would change the Lessons database. Use a compatible release.");
+    configureRuntime(source, inspectRuntime);
     const params = release.params;
     log(`rolling ${stackName(stage)} back to release ${id} (commit ${release.commit})`);
     planOrDeploy(stage, { template: release.template, params, source }, { execute: !rest.includes("--plan"), record: false, allowList });

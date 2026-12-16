@@ -11,7 +11,7 @@ import cors from "cors";
 import { slowRequestLogger } from "./helpers/SlowRequestLogger";
 import { AuthProvider } from "./helpers/AuthProvider";
 
-// Kysely mysql2 driver returns BigInt for ResultSetHeader fields; serialize to string
+// Kysely returns BigInt for write counts; serialize to string
 (BigInt.prototype as BigInt & { toJSON: () => string }).toJSON = function () { return this.toString(); };
 
 export const init = async () => {

@@ -3,8 +3,8 @@ import { getDb } from "../db";
 import { Schedule } from "../models";
 import { UniqueIdHelper } from "../helpers";
 
-// MySQL date columns reject ISO timestamps; coerce to YYYY-MM-DD via sql<Date>
-function toMysqlDate(value: Date | string | null | undefined) {
+// Store calendar dates without a time component.
+function toCalendarDate(value: Date | string | null | undefined) {
   if (value === null || value === undefined) return sql<Date>`NULL`;
   const d = value instanceof Date ? value : new Date(value);
   if (isNaN(d.getTime())) return sql<Date>`NULL`;
@@ -23,7 +23,7 @@ export class ScheduleRepository {
       id: schedule.id,
       churchId: schedule.churchId,
       classroomId: schedule.classroomId,
-      scheduledDate: toMysqlDate(schedule.scheduledDate),
+      scheduledDate: toCalendarDate(schedule.scheduledDate),
       externalProviderId: schedule.externalProviderId,
       programId: schedule.programId,
       studyId: schedule.studyId,
@@ -37,7 +37,7 @@ export class ScheduleRepository {
   public async update(schedule: Schedule) {
     await getDb().updateTable("schedules").set({
       classroomId: schedule.classroomId,
-      scheduledDate: toMysqlDate(schedule.scheduledDate),
+      scheduledDate: toCalendarDate(schedule.scheduledDate),
       externalProviderId: schedule.externalProviderId,
       programId: schedule.programId,
       studyId: schedule.studyId,

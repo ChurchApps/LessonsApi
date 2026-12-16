@@ -1,7 +1,7 @@
 import type { RequestHandler } from "express";
 import type { KyselyPlugin } from "kysely";
 
-// Set only on the public Lessons Lambda during the final copy and verification.
+// Optional maintenance guard for offline recovery drills.
 export const readOnly = () => process.env.LESSONS_READ_ONLY === "1";
 
 export const guardRequests: RequestHandler = (req, res, next) => {
@@ -12,7 +12,7 @@ export const guardRequests: RequestHandler = (req, res, next) => {
     .json({ error: "Lessons is temporarily read-only. Please retry your changes shortly." });
 };
 
-// Protect both storage drivers against incidental writes from a read handler.
+// Protect the worker against incidental writes from a read handler.
 // Raw queries in the repositories here are SELECTs, including the health probe.
 export const guardQueries: KyselyPlugin = {
   transformQuery({ node }) {
