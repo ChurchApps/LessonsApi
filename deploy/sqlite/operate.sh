@@ -6,6 +6,7 @@ umask 077
 [[ ${GITHUB_REPOSITORY:-} == ChurchApps/LessonsApi && $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
 [[ $(aws sts get-caller-identity --query Account --output text) == 428019619026 ]]
 mode=$1
+if [[ $mode == status ]];then exec bash deploy/sqlite/status.sh;fi
 [[ $mode == rehearse || $mode == activate || $mode == update ]]
 dir=$(mktemp -d)
 bucket=api-prod-directory-428019619026-us-east-2
