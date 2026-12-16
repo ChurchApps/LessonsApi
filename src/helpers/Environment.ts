@@ -11,6 +11,21 @@ export class Environment extends EnvironmentBase {
   static mauticPassword: string;
   static retryDelayMs = 250;
 
+  static override async populateBase(data: Record<string, unknown>, app: string, env: string) {
+    if (!process.env.LESSONS_STORAGE || process.env.LESSONS_STORAGE === "mysql") return super.populateBase(data, app, env);
+    // Keep the auth provider and file helpers configured without reading RDS credentials.
+    Object.assign(EnvironmentBase, {
+      appName: data.appName,
+      appEnv: data.appEnv,
+      fileStore: data.fileStore,
+      contentRoot: data.contentRoot,
+      s3Bucket: data.s3Bucket,
+      mailSystem: data.mailSystem,
+      encryptionKey: process.env.ENCRYPTION_KEY || await AwsHelper.readParameter(`/${env}/encryptionKey`),
+      jwtSecret: process.env.JWT_SECRET || await AwsHelper.readParameter(`/${env}/jwtSecret`)
+    });
+  }
+
   static async init(environment: string) {
     const data = await this.initBase(environment, { appName: "lessonsApi", fileMap: { selfhost: "selfhost.json" } });
     if (environment !== "selfhost") await this.rereadEmptySecrets(environment.toLowerCase());
@@ -46,6 +61,7 @@ export class Environment extends EnvironmentBase {
       { key: "jwtSecret", envVar: "JWT_SECRET", name: `/${env}/jwtSecret` }
     ];
     for (const secret of secrets) {
+      if (secret.key === "connectionString" && process.env.LESSONS_STORAGE && process.env.LESSONS_STORAGE !== "mysql") continue;
       if (EnvironmentBase[secret.key] || process.env[secret.envVar]) continue;
       let value = "";
       for (let attempt = 1; attempt < 5 && !value; attempt++) {

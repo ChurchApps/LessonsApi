@@ -1,3 +1,4 @@
+import { sqliteDb, storage } from "./sqlite";
 import { Kysely, MysqlDialect } from "kysely";
 import { createPool } from "mysql2";
 import { EnvironmentBase } from "@churchapps/apihelper";
@@ -29,6 +30,7 @@ function parseConnectionString(connectionString: string) {
 
 export function getDb(): Kysely<Database> {
   if (!db) {
+    if (storage() !== "mysql") return db = sqliteDb();
     const config = parseConnectionString(EnvironmentBase.connectionString);
     db = new Kysely<Database>({
       dialect: new MysqlDialect({

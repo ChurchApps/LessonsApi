@@ -120,3 +120,9 @@ package-lock.json
 
 # Deploy build output (deploy/deploy.mjs)
 .deploy/
+
+# Local SQLite files, exports and private worker material
+*.sqlite
+*.sqlite-*
+*.sqlite.*
+.storage/

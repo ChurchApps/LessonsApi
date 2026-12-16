@@ -8,11 +8,11 @@ import { MigrationRunner } from "./dist/helpers/MigrationRunner.js";
 
 let serverlessExpress;
 
-const checkInit = async () => {
-  if (!Environment.connectionString) {
-    await Environment.init(process.env.APP_ENV);
-  }
-};
+let ready;
+const checkInit = () => ready ??= Environment.init(process.env.APP_ENV).catch(error => {
+  ready = undefined;
+  throw error;
+});
 
 export const universal = async (event, context) => {
   try {
@@ -121,6 +121,11 @@ export const zipBundles = async (event, context) => {
 // the prod database is VPC-only, so the GitHub runner can't run `yarn migrate` itself.
 export const migrate = async () => {
   await checkInit();
+  const { storage, checkSchema } = await import("./dist/db/sqlite.js");
+  if (storage() !== "mysql") {
+    // Only the separate worker can upgrade its schema, before it accepts traffic.
+    return { ok: true, version: await checkSchema(), applied: [], pending: [] };
+  }
   const result = await MigrationRunner.run();
   if (result.applied.length) console.log(`[migrate] applied ${result.applied.join(", ")}`);
   else if (result.ok) console.log("[migrate] up to date");

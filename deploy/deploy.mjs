@@ -233,8 +233,32 @@ function renderTemplate(source, stage, params) {
   return { ...t, Resources: resources, Outputs: swapRefs(t.Outputs) };
 }
 
+// A regular release inherits the current backend. An old release must never
+// silently redirect traffic to the stale source after the SQLite transition.
+function currentStorage(source, cutover = false) {
+  const functions = Object.values(source.Resources).filter(r => r.Type === "AWS::Lambda::Function");
+  if (functions.length !== 5) fail("Review Lessons writers before changing the storage deployment");
+  const modes = new Set(functions.map(({ Properties: fn }) => {
+    const config = aws(["lambda", "get-function-configuration", "--function-name", fn.FunctionName]);
+    if (cutover && aws(["lambda", "get-function-concurrency", "--function-name", fn.FunctionName]).ReservedConcurrentExecutions !== 0)
+      fail("All Lessons functions must be paused for cutover");
+    return config.Environment?.Variables?.LESSONS_STORAGE ?? "mysql";
+  }));
+  if (modes.size !== 1 || (!modes.has("mysql") && !modes.has("relay"))) fail("Inconsistent Lessons backend");
+  return [...modes][0];
+}
+
 function buildRelease(stage, { offline = false } = {}) {
   const source = loadSource();
+  const cutover = process.env.LESSONS_CUTOVER === "relay";
+  if (cutover && !offline && (process.env.GITHUB_REF !== "refs/heads/main" || process.env.GITHUB_REPOSITORY !== "ChurchApps/LessonsApi"))
+    fail("Use the guarded storage workflow");
+  const current = offline ? "mysql" : currentStorage(source, cutover);
+  if (current === "relay" || cutover) {
+    for (const r of Object.values(source.Resources)) {
+      if (r.Type === "AWS::Lambda::Function") r.Properties.Environment.Variables.LESSONS_STORAGE = "relay";
+    }
+  }
   const { code } = packageArtifacts();
   const params = {
     CodeS3Key: `cfn/${SERVICE}/${stage}/lessons-api-${sha256(code)}.zip`,
@@ -574,6 +598,10 @@ switch (cmd) {
     aws(["s3api", "get-object", "--bucket", bucket, "--key", `${releasesPrefix(stage)}${id}/release.json`, file]);
     const release = JSON.parse(readFileSync(file, "utf8"));
     const source = release.template;
+    const current = currentStorage(loadSource());
+    const handlers = Object.values(source.Resources).filter(r => r.Type === "AWS::Lambda::Function");
+    if (handlers.length !== 5 || handlers.some(r => (r.Properties.Environment?.Variables?.LESSONS_STORAGE ?? "mysql") !== current))
+      fail("This rollback would change the Lessons database. Use a compatible release.");
     const params = release.params;
     log(`rolling ${stackName(stage)} back to release ${id} (commit ${release.commit})`);
     planOrDeploy(stage, { template: release.template, params, source }, { execute: !rest.includes("--plan"), record: false, allowList });

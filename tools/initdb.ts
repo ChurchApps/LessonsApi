@@ -1,3 +1,4 @@
+import { loadEnvFile } from "../src/helpers/EnvFile.js";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath, pathToFileURL } from "url";
@@ -21,6 +22,11 @@ export interface InitOptions {
 }
 
 export async function initializeDatabase(options: InitOptions = {}) {
+  loadEnvFile();
+  if (process.env.LESSONS_STORAGE === "sqlite") {
+    const local = await import(pathToFileURL(path.resolve("deploy/sqlite/demo.mjs")).href);
+    return local.initializeDemo(options);
+  }
   await ensureEnvironment();
 
   console.log("Initializing lessons database...");

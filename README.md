@@ -4,11 +4,12 @@ A Node.js API providing the backend for Lessons.church
 
 ### Dev Setup Instructions
 
-1. Create a MySQL database named `lessons`
-2. Copy `dotenv.sample.txt` to `.env` and edit it to point to your MySQL database.
-3. Install the dependencies with: `npm install`
-4. Create the database tables with `npm run initdb`
-5. Start the api with `npm run dev`
+1. Install Node 24 LTS and run `yarn install --immutable`.
+2. Copy `dotenvsample.txt` to `.env`. Set `APP_ENV=dev`, `LESSONS_STORAGE=sqlite` and `LESSONS_SQLITE_FILE=./lessons.sqlite`. Configure the JWT and encryption secrets for your development APIs.
+3. Run `yarn initdb` for a disposable demo database or use [the data transfer instructions](deploy/sqlite/README.md) to copy an existing Lessons database.
+4. Start the API with `yarn dev`.
+
+See [SQLite operations](deploy/sqlite/README.md) for storage modes, migrations, backup recovery and the independent worker deployment.
 
 ## Contributing
 

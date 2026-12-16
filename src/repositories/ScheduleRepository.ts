@@ -59,7 +59,7 @@ export class ScheduleRepository {
   public async loadCurrent(classroomId: string, date: Date): Promise<Schedule> {
     return (await getDb().selectFrom("schedules").selectAll()
       .where("classroomId", "=", classroomId)
-      .where("scheduledDate", ">", sql<Date>`(${date} - INTERVAL 1 DAY)`)
+      .where("scheduledDate", ">", new Date(date.getTime() - 86400000))
       .orderBy("scheduledDate")
       .limit(1)
       .executeTakeFirst() ?? null) as Schedule;
