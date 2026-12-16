@@ -3,6 +3,9 @@ import { getDb } from "../db";
 import { Action } from "../models";
 import { UniqueIdHelper } from "../helpers";
 
+// Legacy actions can share a position. A note should precede playback, including add-ons.
+const noteFirst = sql<number>`CASE WHEN actionType = 'Note' THEN 0 ELSE 1 END`;
+
 export class ActionRepository {
   public save(action: Action) {
     if (UniqueIdHelper.isMissing(action.id)) return this.create(action);
@@ -58,17 +61,16 @@ export class ActionRepository {
     return result.rows as Action[];
   }
 
-  // Legacy actions can share a sort position. Keep Note before Play and break remaining ties by ID.
   public async loadByLessonId(lessonId: string): Promise<Action[]> {
-    return await getDb().selectFrom("actions").selectAll().where("lessonId", "=", lessonId).orderBy("sort").orderBy("actionType").orderBy("id").execute() as Action[];
+    return await getDb().selectFrom("actions").selectAll().where("lessonId", "=", lessonId).orderBy("sort").orderBy(noteFirst).orderBy("actionType").orderBy("id").execute() as Action[];
   }
 
   public async loadByRoleId(churchId: string, roleId: string): Promise<Action[]> {
-    return await getDb().selectFrom("actions").selectAll().where("churchId", "=", churchId).where("roleId", "=", roleId).orderBy("sort").orderBy("actionType").orderBy("id").execute() as Action[];
+    return await getDb().selectFrom("actions").selectAll().where("churchId", "=", churchId).where("roleId", "=", roleId).orderBy("sort").orderBy(noteFirst).orderBy("actionType").orderBy("id").execute() as Action[];
   }
 
   public async loadPublicAll(): Promise<Action[]> {
-    return await getDb().selectFrom("actions").selectAll().orderBy("sort").orderBy("actionType").orderBy("id").execute() as Action[];
+    return await getDb().selectFrom("actions").selectAll().orderBy("sort").orderBy(noteFirst).orderBy("actionType").orderBy("id").execute() as Action[];
   }
 
   public async load(id: string): Promise<Action> {
