@@ -13,15 +13,21 @@ key=/prod/lessonsApi/sqliteSigningKey
 functions=(api videoPingback zipBundles mauticSync migrate)
 paused=()
 switching=false
+guarded=false
 cleanup(){
   local status=$?
   trap - EXIT INT TERM
+  if [[ $switching == false && $guarded == true ]];then
+    # A failed copy leaves MySQL authoritative. Remove the temporary guard
+    # only if all five functions still point to MySQL.
+    LESSONS_CUTOVER=abort node deploy/deploy.mjs deploy --stage Prod || switching=true
+  fi
   if [[ $switching == false ]];then
     for f in "${paused[@]}";do
       aws lambda delete-function-concurrency --function-name "lessons-api-Prod-$f" || status=1
     done
   else
-    echo "Check the stack and ALL Lessons functions before releasing the pause." >&2
+    echo "Inspect the stack, public read-only flag and all Lessons functions before resuming background writers." >&2
   fi
   if [[ -s $dir/stack ]];then
     arn=$(cat "$dir/stack")
@@ -101,9 +107,20 @@ address=$(aws ec2 describe-instances --instance-ids "$instance" --query 'Reserva
 [[ $address =~ ^10\.95\.0\.[0-9]+$ ]]
 for f in "${functions[@]}";do
   fn="lessons-api-Prod-$f"
-  current=$(aws lambda get-function-configuration --function-name "$fn" --query Environment.Variables.LESSONS_STORAGE --output text)
-  if [[ $mode == update ]];then [[ $current == relay ]];else [[ $current == None || $current == mysql ]];fi
-  [[ $(aws lambda get-function-concurrency --function-name "$fn" --query ReservedConcurrentExecutions --output text) == None ]]
+  config=$(aws lambda get-function-configuration --function-name "$fn" --output json \
+    --query '{storage:Environment.Variables.LESSONS_STORAGE,guard:Environment.Variables.LESSONS_READ_ONLY,timeout:Timeout}')
+  current=$(jq -er '.storage // "mysql"' <<<"$config")
+  if [[ $mode == update ]];then [[ $current == relay ]];else [[ $current == mysql ]];fi
+  # Never rely on a drain interval that's shorter than a deployed invocation.
+  case "$f" in
+    migrate) limit=900 ;;
+    zipBundles) limit=300 ;;
+    api) limit=30 ;;
+    *) limit=60 ;;
+  esac
+  jq -e --argjson limit "$limit" '.guard==null and .timeout>0 and .timeout<=$limit' <<<"$config" >/dev/null
+  reserved=$(aws lambda get-function-concurrency --function-name "$fn" --query ReservedConcurrentExecutions --output text)
+  [[ -z $reserved || $reserved == None ]]
 done
 [[ $(aws s3api get-bucket-versioning --bucket "$bucket" --query Status --output text) == None ]]
 # Provision the relay on rehearsal only. Reuse credentials on promotion and update.
@@ -137,14 +154,38 @@ fi
 if [[ $mode == activate ]];then
   # Only a successful rehearsal of this exact commit can be promoted.
   [[ $(aws ssm get-parameter --name /prod/lessonsApi/rehearsal --query Parameter.Value --output text) == "$GITHUB_SHA" ]]
-  [[ $CONFIRM == 'pause Lessons and switch to SQLite' ]]
+  [[ $CONFIRM == 'keep Lessons reads online and switch to SQLite' ]]
   APP_ENV=prod LESSONS_STORAGE=relay node --input-type=module -e 'import {checkSchema} from "./dist/db/sqlite.js";await checkSchema()'
-  for f in "${functions[@]}";do
-    aws lambda put-function-concurrency --function-name "lessons-api-Prod-$f" --reserved-concurrent-executions 0 >/dev/null
-    paused+=("$f")
-  done
-  # Longest handler is migrate (900 seconds). No MySQL writer may outlive the snapshot boundary.
-  sleep 910
+  # Drain long-running jobs while the API is still serving both reads and writes.
+  # Leave the read-only Mautic handler and the web function unthrottled.
+  pause_writer(){
+    local name=$1
+    aws lambda put-function-concurrency --function-name "lessons-api-Prod-$name" --reserved-concurrent-executions 0 >/dev/null
+    paused+=("$name")
+  }
+  pause_writer migrate
+  sleep 600
+  pause_writer zipBundles
+  sleep 240
+  pause_writer videoPingback
+  sleep 70
+  LESSONS_CUTOVER=freeze node deploy/deploy.mjs deploy --stage Prod
+  guarded=true
+  # An earlier invocation of the web function can run for up to 30 seconds.
+  sleep 35
+  probe_api(){
+    local method=$1 path=$2 check=$3
+    aws lambda invoke --function-name lessons-api-Prod-api --cli-binary-format raw-in-base64-out \
+      --payload "$(jq -cn --arg m "$method" --arg p "$path" '{httpMethod:$m,path:$p,headers:{host:"localhost"},requestContext:{identity:{sourceIp:"127.0.0.1"}}}')" \
+      "$dir/probe" >/dev/null || return 1
+    jq -e "$check" "$dir/probe" >/dev/null
+  }
+  check_reads(){
+    probe_api GET /health '.statusCode==200 and (.body|fromjson|.status=="healthy")' || return 1
+    probe_api GET /programs/public '.statusCode==200 and (.body|fromjson|type=="array")' || return 1
+    probe_api POST /_cutover_probe '.statusCode==503 and (.body|fromjson|.error|contains("read-only"))'
+  }
+  check_reads
 fi
 if [[ $mode != update ]];then
   bash "$base/export.sh" "$dir"
@@ -177,7 +218,17 @@ case "$mode" in
   activate)
     switching=true
     LESSONS_CUTOVER=relay node deploy/deploy.mjs deploy --stage Prod
+    if ! check_reads; then
+      # No writes have been enabled yet. Fail closed if the deployment is mixed.
+      LESSONS_CUTOVER=fallback node deploy/deploy.mjs deploy --stage Prod
+      check_reads
+      switching=false
+      echo "SQLite probe failed. Returning to MySQL." >&2
+      exit 1
+    fi
+    LESSONS_CUTOVER=open node deploy/deploy.mjs deploy --stage Prod
     node deploy/deploy.mjs check-env --stage Prod
+    guarded=false
     switching=false ;;
   update)
     APP_ENV=prod LESSONS_STORAGE=relay node --input-type=module -e 'import {checkSchema} from "./dist/db/sqlite.js";console.log("Verified Lessons schema",await checkSchema())' ;;

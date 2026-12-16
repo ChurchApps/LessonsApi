@@ -8,7 +8,7 @@ on:
         type: choice
         options: [rehearse, activate, update]
       confirmation:
-        description: 'Activation only. Type "pause Lessons and switch to SQLite" after confirming all writers are covered.'
+        description: 'Activation only. Type "keep Lessons reads online and switch to SQLite" after confirming no external writers or pending video transcodes.'
         type: string
         default: ""
 

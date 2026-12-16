@@ -16,6 +16,7 @@
 // in us-east-2. Zips, templates and release records go to the stack's own ServerlessDeploymentBucket under
 // cfn/lessons-api/Prod/. There are no SSM values to pass: the functions read their secrets from Parameter Store at
 // runtime (src/helpers/Environment.ts), and the only environment variables are APP_ENV and DOTENV_CONFIG_QUIET.
+import { configureStorage } from "./sqlite/cutover.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -235,30 +236,21 @@ function renderTemplate(source, stage, params) {
 
 // A regular release inherits the current backend. An old release must never
 // silently redirect traffic to the stale source after the SQLite transition.
-function currentStorage(source, cutover = false) {
-  const functions = Object.values(source.Resources).filter(r => r.Type === "AWS::Lambda::Function");
-  if (functions.length !== 5) fail("Review Lessons writers before changing the storage deployment");
-  const modes = new Set(functions.map(({ Properties: fn }) => {
-    const config = aws(["lambda", "get-function-configuration", "--function-name", fn.FunctionName]);
-    if (cutover && aws(["lambda", "get-function-concurrency", "--function-name", fn.FunctionName]).ReservedConcurrentExecutions !== 0)
-      fail("All Lessons functions must be paused for cutover");
-    return config.Environment?.Variables?.LESSONS_STORAGE ?? "mysql";
-  }));
-  if (modes.size !== 1 || (!modes.has("mysql") && !modes.has("relay"))) fail("Inconsistent Lessons backend");
-  return [...modes][0];
+function currentStorage(source, phase) {
+  return configureStorage(source, phase, name => {
+    const config = aws(["lambda", "get-function-configuration", "--function-name", name]);
+    const reservation = phase ? aws(["lambda", "get-function-concurrency", "--function-name", name]).ReservedConcurrentExecutions : undefined;
+    return { variables: config.Environment.Variables, reservation };
+  });
 }
 
 function buildRelease(stage, { offline = false } = {}) {
   const source = loadSource();
-  const cutover = process.env.LESSONS_CUTOVER === "relay";
-  if (cutover && !offline && (process.env.GITHUB_REF !== "refs/heads/main" || process.env.GITHUB_REPOSITORY !== "ChurchApps/LessonsApi"))
+  const phase = process.env.LESSONS_CUTOVER;
+  if (phase && !offline && (process.env.GITHUB_REF !== "refs/heads/main" || process.env.GITHUB_REPOSITORY !== "ChurchApps/LessonsApi"))
     fail("Use the guarded storage workflow");
-  const current = offline ? "mysql" : currentStorage(source, cutover);
-  if (current === "relay" || cutover) {
-    for (const r of Object.values(source.Resources)) {
-      if (r.Type === "AWS::Lambda::Function") r.Properties.Environment.Variables.LESSONS_STORAGE = "relay";
-    }
-  }
+  if (offline) configureStorage(source, phase);
+  else currentStorage(source, phase);
   const { code } = packageArtifacts();
   const params = {
     CodeS3Key: `cfn/${SERVICE}/${stage}/lessons-api-${sha256(code)}.zip`,
@@ -541,7 +533,7 @@ function planOrDeploy(stage, release, { execute, record, allowList }) {
     console.log(`  ${e.Timestamp} ${e.LogicalResourceId} ${e.ResourceStatus}${e.ResourceStatusReason ? ` (${e.ResourceStatusReason})` : ""}`);
   }
   if (waited === null || status.StackStatus !== "UPDATE_COMPLETE") fail(`stack ended in ${status.StackStatus}`);
-  if (record) {
+  if (record && !template.Resources.ApiLambdaFunction.Properties.Environment.Variables.LESSONS_READ_ONLY) {
     // Record the release (template + parameters; the zip is content-addressed) so it can be redeployed.
     const id = `${new Date().toISOString().replace(/[:.]/g, "-")}-${(process.env.GITHUB_SHA || "local").slice(0, 12)}`;
     const file = join(OUT, "release.json");
@@ -600,7 +592,7 @@ switch (cmd) {
     const source = release.template;
     const current = currentStorage(loadSource());
     const handlers = Object.values(source.Resources).filter(r => r.Type === "AWS::Lambda::Function");
-    if (handlers.length !== 5 || handlers.some(r => (r.Properties.Environment?.Variables?.LESSONS_STORAGE ?? "mysql") !== current))
+    if (handlers.length !== 5 || handlers.some(r => r.Properties.Environment?.Variables?.LESSONS_READ_ONLY || (r.Properties.Environment?.Variables?.LESSONS_STORAGE ?? "mysql") !== current))
       fail("This rollback would change the Lessons database. Use a compatible release.");
     const params = release.params;
     log(`rolling ${stackName(stage)} back to release ${id} (commit ${release.commit})`);

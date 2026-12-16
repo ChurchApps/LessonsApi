@@ -1,3 +1,4 @@
+import { guardRequests } from "./db/readOnly";
 import { loadEnvFile } from "./helpers/EnvFile";
 import "reflect-metadata";
 import { Container } from "inversify";
@@ -30,6 +31,7 @@ export const init = async () => {
       })
     );
 
+    expApp.use(guardRequests);
     expApp.options("*", (_req, res) => {
       res.header("Access-Control-Allow-Origin", "*");
       res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS");

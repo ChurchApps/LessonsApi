@@ -1,3 +1,4 @@
+import { readOnly } from "../db/readOnly";
 import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
@@ -195,6 +196,7 @@ export class ClassroomController extends LessonsBaseController {
   }
 
   public async logDownload(lessonId: string, venueName: string, churchId: string, ipAddress: string) {
+    if (readOnly()) return;
     const download: Download = { lessonId, churchId, ipAddress, downloadDate: new Date(), fileName: "Playlist: " + venueName };
     const existing = await this.repositories.download.loadExisting(download);
     if (!existing) {
