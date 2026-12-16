@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { gateway } from "./gateway.mjs";
@@ -9,6 +10,10 @@ const files = readdirSync(migrations)
   .sort();
 files.forEach((file, i) => assert(file.startsWith(String(i + 1).padStart(3, "0") + "-"), "Invalid migration order"));
 export const version = files.length;
+export const history = files.map(file => ({
+  file, digest: createHash("sha256").update(readFileSync(new URL(file, migrations))).digest("hex")
+}));
+assert(version > 0, "Missing Lessons migrations");
 const appId = 0x4c534e53;
 export function validate(db) {
   assert.equal(db.prepare("PRAGMA application_id").get().application_id, appId, "Not a Lessons database");

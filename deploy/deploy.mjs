@@ -17,6 +17,7 @@
 // cfn/lessons-api/Prod/. There are no SSM values to pass: the functions read their secrets from Parameter Store at
 // runtime (src/helpers/Environment.ts), and the environment is checked against the live deployment.
 import { configureRuntime } from "./sqlite/runtime.mjs";
+import { history } from "./sqlite/schema.mjs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -141,6 +142,9 @@ function packageArtifacts() {
       fail(`${f} is missing: run yarn build && yarn build-runtime first`);
     }
   }
+  // The Lambda package needs the expected version and checksums only. The
+  // private worker owns all SQL and applies upgrades before accepting traffic.
+  writeFileSync(join(ROOT, "dist/lessons-schema.json"), JSON.stringify(history));
   // Two roots, one zip: the app files from the repo, node_modules from the production install.
   const app = CODE_FILES.flatMap((f) => listFiles(ROOT, f, new Set(), []));
   const deps = listFiles(join(ROOT, RUNTIME_DIR), "node_modules", RUNTIME_SKIP, []).map((e) => ({ ...e, from: RUNTIME_DIR }));
