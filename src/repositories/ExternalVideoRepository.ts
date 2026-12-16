@@ -76,7 +76,10 @@ export class ExternalVideoRepository {
       .where("id", "in", getDb().selectFrom("actions").select("externalVideoId").where("lessonId", "=", lessonId));
     const query2 = getDb().selectFrom("externalVideos").selectAll()
       .where("contentId", "in", getDb().selectFrom("actions").select("addOnId").where("lessonId", "=", lessonId));
-    return await query1.union(query2).execute() as ExternalVideo[];
+    const videos = await query1.union(query2).execute() as ExternalVideo[];
+    // The worker's pending-update flag is internal to the refresh queue.
+    for (const video of videos) delete video.pendingUpdate;
+    return videos;
   }
 
   public async loadByIds(ids: string[]): Promise<ExternalVideo[]> {

@@ -75,6 +75,23 @@ test("real repositories, request routing, writes, UTF-8, view and public feed", 
   t.after(() => db.destroy());
   assert.equal(await checkSchema(), version);
   const repos = Repositories.getCurrent();
+  await db.insertInto("variants").values({ id: "legacy", playerDefault: null, hidden: true }).execute();
+  const variant = await db.selectFrom("variants").selectAll().executeTakeFirstOrThrow();
+  assert.equal(variant.playerDefault, false);
+  assert.equal(variant.downloadDefault, false);
+  assert.equal(variant.hidden, true);
+  assert.equal(variant.fileId, null);
+  await db.insertInto("externalVideos").values({ id: "video", pendingUpdate: true }).execute();
+  await db.insertInto("actions").values([
+    { id: "a", lessonId: "legacy", roleId: "r", churchId: "a", sort: 1, actionType: "Play", externalVideoId: "video" },
+    { id: "z", lessonId: "legacy", roleId: "r", churchId: "a", sort: 1, actionType: "Note" },
+    { id: "b", lessonId: "legacy", roleId: "r", churchId: "a", sort: 0, actionType: "Play" },
+  ]).execute();
+  for (const actions of [await repos.action.loadByLessonId("legacy"), await repos.action.loadByRoleId("a", "r")]) {
+    assert.deepEqual(actions.map((action) => action.id), ["b", "z", "a"]);
+  }
+  assert.equal((await repos.externalVideo.loadPublicForLesson("legacy"))[0].pendingUpdate, undefined);
+  assert.equal((await repos.externalVideo.loadPendingUpdate(1))[0].pendingUpdate, true);
   await db.insertInto("providers").values({ id: "pr", churchId: "a", live: true }).execute();
   await db
     .insertInto("programs")

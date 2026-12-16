@@ -83,8 +83,9 @@ class Connection implements DatabaseConnection {
     for (const row of result.rows) {
       for (const { name, type } of result.fields || []) {
         const value = row[name];
-        if (value == null) continue;
+        // The previous BIT(1) decoder returned false for NULL. Preserve that API contract.
         if (type === "BIT") row[name] = Boolean(value);
+        if (value == null) continue;
         if ((type === "DATE" || type === "DATETIME" || name === "lastDownload") && typeof value === "string") {
           const iso = value.length === 10 ? value + "T00:00:00" : value.replace(" ", "T");
           row[name] = new Date(/Z$|[+-]\d\d:\d\d$/.test(iso) ? iso : iso + "Z");

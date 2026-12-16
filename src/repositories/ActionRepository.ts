@@ -53,21 +53,22 @@ export class ActionRepository {
       LEFT JOIN customizations rc ON rc.churchId=${churchId} AND rc.venueId=s.venueId AND rc.action='sort' AND rc.contentId=r.id
       LEFT JOIN customizations sc ON sc.churchId=${churchId} AND sc.venueId=s.venueId AND sc.action='sort' AND sc.contentId=s.id
       WHERE s.venueId=${venueId} AND c.id IS NULL
-      ORDER BY IFNULL(CAST(sc.actionContent AS UNSIGNED), s.sort), IFNULL(CAST(rc.actionContent AS UNSIGNED), r.sort), IFNULL(CAST(ac.actionContent AS UNSIGNED), a.sort)
+      ORDER BY IFNULL(CAST(sc.actionContent AS UNSIGNED), s.sort), IFNULL(CAST(rc.actionContent AS UNSIGNED), r.sort), IFNULL(CAST(ac.actionContent AS UNSIGNED), a.sort), a.actionType, a.id
     `.execute(getDb());
     return result.rows as Action[];
   }
 
+  // Legacy actions can share a sort position. Keep Note before Play and break remaining ties by ID.
   public async loadByLessonId(lessonId: string): Promise<Action[]> {
-    return await getDb().selectFrom("actions").selectAll().where("lessonId", "=", lessonId).orderBy("sort").execute() as Action[];
+    return await getDb().selectFrom("actions").selectAll().where("lessonId", "=", lessonId).orderBy("sort").orderBy("actionType").orderBy("id").execute() as Action[];
   }
 
   public async loadByRoleId(churchId: string, roleId: string): Promise<Action[]> {
-    return await getDb().selectFrom("actions").selectAll().where("churchId", "=", churchId).where("roleId", "=", roleId).orderBy("sort").execute() as Action[];
+    return await getDb().selectFrom("actions").selectAll().where("churchId", "=", churchId).where("roleId", "=", roleId).orderBy("sort").orderBy("actionType").orderBy("id").execute() as Action[];
   }
 
   public async loadPublicAll(): Promise<Action[]> {
-    return await getDb().selectFrom("actions").selectAll().orderBy("sort").execute() as Action[];
+    return await getDb().selectFrom("actions").selectAll().orderBy("sort").orderBy("actionType").orderBy("id").execute() as Action[];
   }
 
   public async load(id: string): Promise<Action> {
