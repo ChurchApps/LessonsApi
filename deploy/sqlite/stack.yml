@@ -1,0 +1,74 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private Lessons relay on the existing production directory network
+Parameters:
+  Network: {Type: 'AWS::EC2::VPC::Id'}
+  Private: {Type: 'AWS::EC2::Subnet::Id'}
+  HostGroup: {Type: 'AWS::EC2::SecurityGroup::Id'}
+  HostRole: {Type: String}
+  Address: {Type: String}
+  Credentials: {Type: String, NoEcho: true}
+  Auth: {Type: String, NoEcho: true}
+Resources:
+  Client:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lessons relay only
+      VpcId: !Ref Network
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 8081, ToPort: 8081, DestinationSecurityGroupId: !Ref HostGroup}
+  Ingress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref HostGroup
+      IpProtocol: tcp
+      FromPort: 8081
+      ToPort: 8081
+      SourceSecurityGroupId: !Ref Client
+  Backups:
+    Type: AWS::IAM::Policy
+    Properties:
+      Roles: [!Ref HostRole]
+      PolicyName: LessonsSnapshots
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource:
+              - !Sub 'arn:aws:s3:::api-prod-directory-${AWS::AccountId}-${AWS::Region}/production/lessons.sqlite'
+              - !Sub 'arn:aws:s3:::api-prod-directory-${AWS::AccountId}-${AWS::Region}/production/weekly/lessons.sqlite'
+              - !Sub 'arn:aws:s3:::api-prod-directory-${AWS::AccountId}-${AWS::Region}/bootstrap/lessons/test/lessons.sqlite'
+              - !Sub 'arn:aws:s3:::api-prod-directory-${AWS::AccountId}-${AWS::Region}/bootstrap/lessons/test/weekly/lessons.sqlite'
+            Condition:
+              StringEquals: {'s3:x-amz-server-side-encryption': AES256}
+  RelayRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Principal: {Service: lambda.amazonaws.com}
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+  Relay:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: lessons-api-Prod-sqlite
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Timeout: 12
+      MemorySize: 512
+      Role: !GetAtt RelayRole.Arn
+      VpcConfig:
+        SecurityGroupIds: [!Ref Client]
+        SubnetIds: [!Ref Private]
+      Environment:
+        Variables:
+          AUTH: !Ref Auth
+          WORKER_IP: !Ref Address
+          WORKER_TLS: !Ref Credentials
+      Code:
+        ZipFile: |
+          # RELAY

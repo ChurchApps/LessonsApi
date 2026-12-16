@@ -45,6 +45,9 @@ async function main() {
     );
   }
 
+  if (process.env.LESSONS_STORAGE === "sqlite") return initializeDatabase();
+  if (process.env.LESSONS_STORAGE && process.env.LESSONS_STORAGE !== "mysql") refuse("Cannot reset a remote SQLite worker.");
+
   const connString = process.env.CONNECTION_STRING;
   if (!connString) {
     refuse("CONNECTION_STRING is not set. Add it to LessonsApi/.env.");

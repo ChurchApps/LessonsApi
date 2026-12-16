@@ -9,6 +9,7 @@ let initialized = false;
 export async function ensureEnvironment() {
   if (!initialized) {
     loadEnvFile();
+    if (process.env.LESSONS_STORAGE && process.env.LESSONS_STORAGE !== "mysql") throw new Error("Use yarn sqlite upgrade <file> for SQLite. MySQL migrations are disabled in this mode.");
     const env = process.env.APP_ENV || "dev";
     await Environment.init(env);
     initialized = true;

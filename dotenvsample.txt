@@ -1,7 +1,11 @@
 APP_ENV=dev
 
+LESSONS_STORAGE=sqlite
+LESSONS_SQLITE_FILE=./lessons.sqlite
+
+# Only for MySQL import or the legacy backend
 # sample connection - mysql://user:password@host:port/dbName
-CONNECTION_STRING=mysql://
+# CONNECTION_STRING=mysql://
 ENCRYPTION_KEY=aSecretKeyOfExactly192BitsLength
 JWT_SECRET=this is a test key that is a sentence
 SERVER_PORT=8090

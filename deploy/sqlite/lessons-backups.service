@@ -1,0 +1,32 @@
+[Unit]
+Description=Lessons SQLite snapshots
+After=lessons.service network-online.target
+PartOf=lessons.service
+RequiresMountsFor=/var/lib/directory
+ConditionPathIsMountPoint=/var/lib/directory
+
+[Service]
+User=lessons-backup
+Group=lessons-backup
+SupplementaryGroups=lessons
+EnvironmentFile=/etc/lessons
+Environment=AWS_EC2_METADATA_V1_DISABLED=true
+Environment=AWS_REGION=us-east-2
+WorkingDirectory=/var/lib/lessons-backups
+BindReadOnlyPaths=/var/lib/directory/lessons:/var/lib/lessons
+BindPaths=/var/lib/directory/lessons-backups:/var/lib/lessons-backups
+ExecStart=/opt/lessons/node --max-old-space-size=192 /opt/lessons/backups.mjs
+Restart=on-failure
+RestartSec=60
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/lessons-backups
+InaccessiblePaths=/opt/lessons/tls
+ProtectHome=true
+PrivateTmp=true
+MemoryMax=384M
+CPUQuota=25%
+Nice=10
+IOSchedulingClass=idle
+TasksMax=48

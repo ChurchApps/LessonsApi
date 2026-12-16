@@ -1,3 +1,4 @@
+import { readOnly } from "../db/readOnly";
 import Axios, { AxiosResponse } from "axios";
 import { Environment } from "./Environment";
 import { ExternalVideo } from "../models";
@@ -31,7 +32,7 @@ export class VimeoHelper {
     ev.thumbnail = vimeo.thumbnail || ev.thumbnail;
     ev.downloadsExpire = vimeo.downloadsExpire;
     console.log(`VIMEO_REFRESH ${ev.id} ${Math.round((vimeo.downloadsExpire.getTime() - Date.now()) / 60000)}m`);
-    await Repositories.getCurrent().externalVideo.save(ev);
+    if (!readOnly()) await Repositories.getCurrent().externalVideo.save(ev);
     return ev;
   }
 

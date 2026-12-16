@@ -1,0 +1,30 @@
+[Unit]
+Description=Lessons SQLite gateway
+After=network-online.target
+RequiresMountsFor=/var/lib/directory
+ConditionPathIsMountPoint=/var/lib/directory
+Wants=lessons-backups.service
+
+[Service]
+User=lessons
+Group=lessons
+WorkingDirectory=/var/lib/lessons
+BindPaths=/var/lib/directory/lessons:/var/lib/lessons
+EnvironmentFile=/etc/lessons
+Environment=LESSONS_TLS_DIR=/opt/lessons/tls
+ExecStart=/opt/lessons/node --max-old-space-size=320 /opt/lessons/worker.mjs
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+IPAddressDeny=169.254.169.254/32
+IPAddressDeny=fd00:ec2::254/128
+ReadWritePaths=/var/lib/lessons
+MemoryMax=512M
+CPUQuota=50%
+TasksMax=48
+[Install]
+WantedBy=multi-user.target

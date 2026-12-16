@@ -1,3 +1,5 @@
+import { readOnly, guardQueries } from "./readOnly";
+import { sqliteDb, storage } from "./sqlite";
 import { Kysely, MysqlDialect } from "kysely";
 import { createPool } from "mysql2";
 import { EnvironmentBase } from "@churchapps/apihelper";
@@ -29,31 +31,36 @@ function parseConnectionString(connectionString: string) {
 
 export function getDb(): Kysely<Database> {
   if (!db) {
-    const config = parseConnectionString(EnvironmentBase.connectionString);
-    db = new Kysely<Database>({
-      dialect: new MysqlDialect({
-        pool: createPool({
-          host: config.host,
-          port: config.port,
-          database: config.database,
-          user: config.userName,
-          password: config.password,
-          connectionLimit: 3,
-          waitForConnections: true,
-          queueLimit: 9999,
-          charset: "utf8mb4",
-          typeCast: function castField(field: CastField, useDefaultTypeCasting: () => unknown) {
-            if ((field.type === "BIT") && (field.length === 1)) {
-              try {
-                const bytes = field.buffer();
-                return (bytes[0] === 1);
-              } catch { return false; }
-            }
-            return useDefaultTypeCasting();
-          }
-        })
-      })
-    });
+    db = storage() === "mysql" ? mysqlDb() : sqliteDb();
+    if (readOnly()) db = db.withPlugin(guardQueries);
   }
   return db;
+}
+
+function mysqlDb(): Kysely<Database> {
+  const config = parseConnectionString(EnvironmentBase.connectionString);
+  return new Kysely<Database>({
+    dialect: new MysqlDialect({
+      pool: createPool({
+        host: config.host,
+        port: config.port,
+        database: config.database,
+        user: config.userName,
+        password: config.password,
+        connectionLimit: 3,
+        waitForConnections: true,
+        queueLimit: 9999,
+        charset: "utf8mb4",
+        typeCast: function castField(field: CastField, useDefaultTypeCasting: () => unknown) {
+          if ((field.type === "BIT") && (field.length === 1)) {
+            try {
+              const bytes = field.buffer();
+              return (bytes[0] === 1);
+            } catch { return false; }
+          }
+          return useDefaultTypeCasting();
+        }
+      })
+    })
+  });
 }
