@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
 import { AwsHelper } from "@churchapps/apihelper";
@@ -55,10 +56,23 @@ const transport: Transport = async input => {
   return JSON.parse(Buffer.from(reply.Payload).toString());
 };
 
-export async function checkSchema() {
+export async function schemaHistory(): Promise<{ file: string; digest: string }[]> {
+  if (process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return JSON.parse(readFileSync(new URL("../lessons-schema.json", import.meta.url), "utf8"));
+  }
+  return (await import(pathToFileURL(resolve("deploy/sqlite/schema.mjs")).href)).history;
+}
+
+export async function workerVersion() {
   const status = await transport({ module: "lessons", op: "health" });
-  if (!status.ok || status.version !== 2) throw new Error("Incompatible Lessons worker schema");
+  if (!status.ok || !Number.isSafeInteger(status.version) || status.version < 1) throw new Error("Invalid Lessons worker schema");
   return status.version;
+}
+
+export async function checkSchema() {
+  const version = await workerVersion();
+  if (version !== (await schemaHistory()).length) throw new Error("Incompatible Lessons worker schema");
+  return version;
 }
 
 function bind(v: unknown) {

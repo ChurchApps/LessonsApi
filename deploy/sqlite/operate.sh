@@ -2,14 +2,23 @@
 # Deploy an independent Lessons unit through temporary private access.
 set -euo pipefail
 umask 077
-[[ ${GITHUB_ACTIONS:-} == true && ${GITHUB_REF:-} == refs/heads/main && ${AWS_REGION:-} == us-east-2 ]]
+[[ ${GITHUB_ACTIONS:-} == true && ${AWS_REGION:-} == us-east-2 ]]
 [[ ${GITHUB_REPOSITORY:-} == ChurchApps/LessonsApi && $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
-[[ $(aws sts get-caller-identity --query Account --output text) == 428019619026 ]]
 mode=$1
+if [[ $mode == release ]]; then
+  [[ ${GITHUB_WORKFLOW:-} == "Deploy Prod" ]]
+  if [[ ${GITHUB_REF:-} != refs/heads/main ]]; then
+    [[ ${GITHUB_EVENT_NAME:-} == release && ${GITHUB_REF:-} == refs/tags/* ]]
+    git merge-base --is-ancestor HEAD refs/remotes/origin/main
+  fi
+else
+  [[ ${GITHUB_REF:-} == refs/heads/main ]]
+fi
+[[ $(aws sts get-caller-identity --query Account --output text) == 428019619026 ]]
 if [[ $mode == status ]];then exec bash deploy/sqlite/status.sh;fi
 if [[ $mode == role ]];then exec bash deploy/sqlite/role.sh;fi
 if [[ $mode == restore-test ]];then exec bash deploy/sqlite/restore-test.sh;fi
-[[ $mode == update ]]
+[[ $mode == update || $mode == release ]]
 dir=$(mktemp -d)
 bucket=api-prod-directory-428019619026-us-east-2
 functions=(api videoPingback zipBundles mauticSync migrate)
@@ -94,6 +103,9 @@ address=$(aws ec2 describe-instances --instance-ids "$instance" --query 'Reserva
 [[ $address =~ ^10\.95\.0\.[0-9]+$ ]]
 for f in "${functions[@]}";do
   fn="lessons-api-Prod-$f"
+  if [[ $mode == release ]]; then
+    [[ $(aws lambda get-function-configuration --function-name "$fn" --query Role --output text) == arn:aws:iam::428019619026:role/lessons-api-Prod-sqlite-runtime ]]
+  fi
   config=$(aws lambda get-function-configuration --function-name "$fn" --output json \
     --query '{storage:Environment.Variables.LESSONS_STORAGE,guard:Environment.Variables.LESSONS_READ_ONLY,timeout:Timeout}')
   jq -e '.storage=="relay" and .guard==null' <<<"$config" >/dev/null

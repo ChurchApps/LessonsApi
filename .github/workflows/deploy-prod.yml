@@ -39,6 +39,8 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           submodules: "true"
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Checkout malware scanner
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
@@ -87,6 +89,30 @@ jobs:
       - name: Verify AWS account
         run: test "$(aws sts get-caller-identity --query Account --output text)" = 428019619026
 
+      - name: Check the live Lessons schema before deploying the API
+        id: schema
+        if: ${{ !inputs.plan }}
+        run: node deploy/sqlite/release.mjs
+
+      - name: Test the new schema and validate the proposed API deployment
+        if: ${{ steps.schema.outputs.required == 'true' }}
+        env:
+          ALLOW_CHANGES: ${{ inputs.allow_changes }}
+        run: |
+          yarn test:sqlite
+          node deploy/deploy.mjs plan --stage Prod --allow-changes "$ALLOW_CHANGES"
+
+      # Only pending migrations use the same private maintenance access as
+      # sqlite.yml. The release role and its session resume on the next step.
+      - name: Apply pending Lessons migrations on the private worker
+        if: ${{ !inputs.plan && github.repository == 'ChurchApps/LessonsApi' && steps.schema.outputs.required == 'true' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        run: |
+          unset AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+          bash deploy/sqlite/operate.sh release
+
       # plan: create the CloudFormation change set, print it, check it, compare the live functions, delete it.
       # deploy: same, then upload the zip, execute it, wait, and check the live functions (see deploy/deploy.mjs).
       # Roll back with the Rollback Prod workflow.
@@ -112,7 +138,6 @@ jobs:
             --function-name lessons-api-Prod-migrate \
             --cli-read-timeout 910 \
             migrate-result.json
-          cat migrate-result.json
           node -e '
             const r = JSON.parse(require("fs").readFileSync("migrate-result.json", "utf8"));
             if (!r.ok) { console.error("SQLite check failed"); process.exit(1); }

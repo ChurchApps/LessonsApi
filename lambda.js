@@ -4,7 +4,7 @@ import { TranscodeHelper } from "./dist/helpers/TranscodeHelper.js";
 import { Environment } from "./dist/helpers/Environment.js";
 import { ZipHelper } from "./dist/helpers/ZipHelper.js";
 import { GeoHelper } from "./dist/helpers/GeoHelper.js";
-import { checkSchema } from "./dist/db/sqlite.js";
+import { checkSchema, workerVersion, schemaHistory } from "./dist/db/sqlite.js";
 
 let serverlessExpress;
 
@@ -118,7 +118,9 @@ export const zipBundles = async (event, context) => {
 };
 
 // Preserve the existing deployment hook. Only the worker upgrades the schema.
-export const migrate = async () => {
+export const migrate = async (event) => {
   await checkInit();
+  // A retry after a worker upgrade may still be running the previous API.
+  if (event?.op === "workerVersion") return { ok: true, version: await workerVersion(), history: await schemaHistory() };
   return { ok: true, version: await checkSchema(), applied: [], pending: [] };
 };

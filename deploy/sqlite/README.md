@@ -33,6 +33,14 @@ Use **status** after activation to check all five functions for storage, concurr
 
 The transport, transaction queue and backup implementation in gateway.mjs and gateway-host.mjs come from Api/deploy/demo-directory at commit 1f457d36. They are vendored together so Lessons deploys can use a tested version without rebuilding the directory. Run `node deploy/sqlite/sync-gateway.mjs ../Api` from LessonsApi to update the pair from a reviewed checkout. Run the gateway tests in both repositories before releasing.
 
+## Automatic schema upgrades
+
+Append the next numbered file in `deploy/sqlite/migrations`. Keep every published filename and SQL file unchanged. Use explicit SQL for index changes, renames and conversions. Test the old data, newly initialized database and a failed conversion with `yarn test:sqlite`. Keep changes compatible with the previous API while the worker and API roll forward independently.
+
+Local and self-hosted services apply missing files transactionally on open. The production release checks the private worker version through the existing verification Lambda. Lambda packages contain the expected migration names and SHA-256 checksums. SQL stays with the worker. A release with pending files runs the storage tests and API change-set plan, then uses the private maintenance workflow's credentials for just the update step. The updater compares previously installed files, tries the upgrade on a copy and restarts the Lessons services only if needed. The shared directory stays running. A failed check blocks API deployment.
+
+Use `Deploy Prod` on main or a release tag pointing to a commit from main. Plan-only runs do not run maintenance. Automatic updates never downgrade a database. After a partial release, retry the same revision and check the latest and weekly backups before attempting recovery.
+
 ## Catalogue performance
 
 The public trees fetch independent tables concurrently, request only the fields needed from large lesson, venue and action tables, and group child records once per response. A filtered provider must meet the same published-program and live-provider checks as the unfiltered catalogue. In self-hosted installations, generated API links use `LESSONS_PUBLIC_URL` or the origin and prefix of `CONTENT_ROOT` with its trailing `/content` removed.

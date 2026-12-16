@@ -39,7 +39,10 @@ For uploaded files to show up when developing locally run `mklink /D content ..\
 ## Deploying
 
 Prod is the only stage. `Deploy Prod` runs when a GitHub release is created or when run manually; there is no deploy
-on push. It builds (`yarn build`, then `yarn build-runtime`, which installs only the production dependencies into
+on push. A release tag must point to a commit from main. Before publishing an API change, the workflow checks
+the worker through the existing verification Lambda. A pending [SQLite migration](deploy/sqlite/README.md)
+triggers an isolated rehearsal, a Lessons worker update and a backup check. Ordinary API releases leave the
+worker running. It builds (`yarn build`, then `yarn build-runtime`, which installs only the production dependencies into
 `.deploy/runtime/` from `yarn.lock`) and runs `node deploy/deploy.mjs deploy --stage Prod`. That zips `lambda.js`,
 `package.json`, `config/`, `dist/` and the production `node_modules` into one function zip (there is no layer), and
 updates the CloudFormation stack `lessons-api-Prod` from `deploy/template.json` through a change set. Then the
