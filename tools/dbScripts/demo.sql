@@ -1,40 +1,3 @@
-DROP PROCEDURE IF EXISTS resetDemoData;
-
-DELIMITER $$
-CREATE PROCEDURE resetDemoData()
-BEGIN
-    SET FOREIGN_KEY_CHECKS = 0;
-    TRUNCATE TABLE actions;
-    TRUNCATE TABLE roles;
-    TRUNCATE TABLE sections;
-    TRUNCATE TABLE venues;
-    TRUNCATE TABLE lessons;
-    TRUNCATE TABLE studyCategories;
-    TRUNCATE TABLE studies;
-    TRUNCATE TABLE programs;
-    TRUNCATE TABLE providers;
-    TRUNCATE TABLE addOnPlaylistItems;
-    TRUNCATE TABLE addOnPlaylists;
-    TRUNCATE TABLE addOns;
-    TRUNCATE TABLE downloads;
-    TRUNCATE TABLE schedules;
-    TRUNCATE TABLE customizations;
-    TRUNCATE TABLE classrooms;
-    TRUNCATE TABLE externalVideos;
-    TRUNCATE TABLE externalProviders;
-    TRUNCATE TABLE assets;
-    TRUNCATE TABLE variants;
-    TRUNCATE TABLE resources;
-    TRUNCATE TABLE bundles;
-    TRUNCATE TABLE files;
-    TRUNCATE TABLE ipDetails;
-    TRUNCATE TABLE yearPlanWeeks;
-    TRUNCATE TABLE yearPlans;
-    SET FOREIGN_KEY_CHECKS = 1;
-
--- ========================================
--- Provider (publisher of the demo curriculum)
--- ========================================
 INSERT INTO providers (id, churchId, name, live) VALUES
 ('PRO00000001', 'CHU00000099', 'Lessons.church Free', 1);
 
@@ -264,9 +227,3 @@ INSERT INTO yearPlanWeeks (id, churchId, yearPlanId, week, lessonId) VALUES
 ('YPW00000004', 'CHU00000099', 'YPL00000001', 4, 'LSN00000004'),
 ('YPW00000005', 'CHU00000099', 'YPL00000002', 1, 'LSN00000005'),
 ('YPW00000006', 'CHU00000099', 'YPL00000002', 2, 'LSN00000006');
-
-END $$
-DELIMITER ;
-
--- Execute the stored procedure to populate demo data
-CALL resetDemoData();

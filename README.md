@@ -6,7 +6,7 @@ A Node.js API providing the backend for Lessons.church
 
 1. Install Node 24 LTS and run `yarn install --immutable`.
 2. Copy `dotenvsample.txt` to `.env`. Set `APP_ENV=dev`, `LESSONS_STORAGE=sqlite` and `LESSONS_SQLITE_FILE=./lessons.sqlite`. Configure the JWT and encryption secrets for your development APIs.
-3. Run `yarn initdb` for a disposable demo database or use [the data transfer instructions](deploy/sqlite/README.md) to copy an existing Lessons database.
+3. Run `yarn initdb` for a disposable demo database or run `yarn sqlite init ./lessons.sqlite` to start empty.
 4. Start the API with `yarn dev`.
 
 See [SQLite operations](deploy/sqlite/README.md) for storage modes, migrations, backup recovery and the independent worker deployment.
@@ -26,7 +26,7 @@ on push. It builds (`yarn build`, then `yarn build-runtime`, which installs only
 `.deploy/runtime/` from `yarn.lock`) and runs `node deploy/deploy.mjs deploy --stage Prod`. That zips `lambda.js`,
 `package.json`, `config/`, `dist/` and the production `node_modules` into one function zip (there is no layer), and
 updates the CloudFormation stack `lessons-api-Prod` from `deploy/template.json` through a change set. Then the
-workflow invokes the `migrate` function. The change set is printed and checked first: anything other than Lambda
+workflow invokes the `migrate` function to check the live SQLite schema. The change set is printed and checked first: anything other than Lambda
 code/config updates and the usual Lambda version and API Gateway deployment rotation stops the job before it
 executes. After the update the script compares every function's live configuration with the template (environment
 variables by name and hash, never values). Secrets are not in the template: the functions read them from Parameter

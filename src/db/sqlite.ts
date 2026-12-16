@@ -15,9 +15,10 @@ export type Transport = (input: Request & { module: "lessons" }) => Promise<Repl
 type Service = { execute: Transport; close: () => Promise<void> };
 
 export function storage() {
-  const mode = process.env.LESSONS_STORAGE || "mysql";
-  if (mode !== "mysql" && mode !== "sqlite" && mode !== "relay") throw new Error("Unknown lessons storage");
-  if (mode === "sqlite" && process.env.AWS_LAMBDA_FUNCTION_NAME) throw new Error("Lambda requires persistent storage");
+  const mode = process.env.LESSONS_STORAGE || "sqlite";
+  if (mode !== "sqlite" && mode !== "relay") throw new Error("Unknown Lessons storage");
+  if (mode !== "relay" && (process.env.APP_ENV === "prod" || process.env.AWS_LAMBDA_FUNCTION_NAME)) throw new Error("Production requires the SQLite relay");
+  if (mode === "relay" && process.env.APP_ENV !== "prod") throw new Error("Lessons relay disabled");
   return mode;
 }
 

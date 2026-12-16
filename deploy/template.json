@@ -133,6 +133,7 @@
         "Environment": {
           "Variables": {
             "APP_ENV": "prod",
+            "LESSONS_STORAGE": "relay",
             "DOTENV_CONFIG_QUIET": "true"
           }
         },
@@ -174,6 +175,7 @@
         "Environment": {
           "Variables": {
             "APP_ENV": "prod",
+            "LESSONS_STORAGE": "relay",
             "DOTENV_CONFIG_QUIET": "true"
           }
         },
@@ -215,6 +217,7 @@
         "Environment": {
           "Variables": {
             "APP_ENV": "prod",
+            "LESSONS_STORAGE": "relay",
             "DOTENV_CONFIG_QUIET": "true"
           }
         },
@@ -256,6 +259,7 @@
         "Environment": {
           "Variables": {
             "APP_ENV": "prod",
+            "LESSONS_STORAGE": "relay",
             "DOTENV_CONFIG_QUIET": "true"
           }
         },
@@ -297,6 +301,7 @@
         "Environment": {
           "Variables": {
             "APP_ENV": "prod",
+            "LESSONS_STORAGE": "relay",
             "DOTENV_CONFIG_QUIET": "true"
           }
         },

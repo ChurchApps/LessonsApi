@@ -7,7 +7,7 @@ for suffix in api videoPingback zipBundles mauticSync migrate; do
   aws lambda get-function --function-name "$fn" --output json |
     jq -e --arg name "$suffix" '
       .Configuration as $c | ($c.Environment.Variables // {}) as $env |
-      {handler:$name, sqlite:($env.LESSONS_STORAGE=="relay"), guarded:($env.LESSONS_READ_ONLY!=null),
+      {handler:$name, dedicated:($c.Role=="arn:aws:iam::428019619026:role/lessons-api-Prod-sqlite-runtime"), sqlite:($env.LESSONS_STORAGE=="relay"), guarded:($env.LESSONS_READ_ONLY!=null),
        ready:($c.State=="Active" and $c.LastUpdateStatus=="Successful"),
        mysql:(any($env[];test("^mysql:|\\.rds\\.amazonaws\\.com";"i")) or ($env|has("CONNECTION_STRING"))),
        reservation:.Concurrency.ReservedConcurrentExecutions} |

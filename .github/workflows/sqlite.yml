@@ -3,14 +3,10 @@ on:
   workflow_dispatch:
     inputs:
       operation:
-        description: Check production, rehearse a read-only copy, promote a fresh snapshot, or update the worker
+        description: Check production, verify isolated restores, provision the runtime role, or update the worker
         required: true
         type: choice
-        options: [status, rehearse, activate, update]
-      confirmation:
-        description: 'Activation only. Type "keep Lessons reads online and switch to SQLite" after confirming no external writers or pending video transcodes.'
-        type: string
-        default: ""
+        options: [status, restore-test, role, update]
 
 concurrency:
   group: deploy-prod
@@ -84,5 +80,4 @@ jobs:
       - name: Manage the Lessons worker
         env:
           OPERATION: ${{ inputs.operation }}
-          CONFIRM: ${{ inputs.confirmation }}
         run: bash deploy/sqlite/operate.sh "$OPERATION"
