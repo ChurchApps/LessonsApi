@@ -4,7 +4,7 @@ import { LessonsBaseController } from "./LessonsBaseController";
 import { ExternalVideo, Lesson } from "../models";
 import { Permissions } from "../helpers/Permissions";
 import { Environment, FileStorageHelper } from "../helpers";
-import { ArrayHelper } from "@churchapps/apihelper";
+import { children, lessonsUrl, publicCatalogue } from "../helpers/PublicCatalogue";
 import { LessonFeedHelper } from "../helpers/LessonFeedHelper";
 import { FeedVenue } from "src/models/feed";
 import { VimeoHelper } from "../helpers/VimeoHelper";
@@ -16,20 +16,17 @@ export class LessonController extends LessonsBaseController {
     return this.actionWrapperAnon(req, res, async () => {
       const providerId = req.query.providerId as string;
 
-      const programs = providerId ? await this.repositories.program.loadPublicByProviderId(providerId) : await this.repositories.program.loadPublicAll();
-      const studies = await this.repositories.study.loadPublicAll();
-      const lessons = await this.repositories.lesson.loadPublicAll();
-      const venues = await this.repositories.venue.loadPublicAll();
+      const { programs, byProgram, byStudy, byLesson } = await publicCatalogue(this.repositories, providerId);
       const result = { programs: [] };
 
       programs.forEach(program => {
         const p = { id: program.id, name: program.name, description: program.shortDescription || program.description || "", image: program.image, studies: [] };
-        ArrayHelper.getAll(studies, "programId", program.id).forEach(study => {
+        byProgram(program.id).forEach(study => {
           const s = { id: study.id, name: study.name, description: study.shortDescription || study.description || "", image: study.image, lessons: [] };
-          ArrayHelper.getAll(lessons, "studyId", study.id).forEach(lesson => {
+          byStudy(study.id).forEach(lesson => {
             const l = { id: lesson.id, name: lesson.name + ": " + lesson.title, description: lesson.description, image: lesson.image, bottomLine: lesson.bottomLine, verse: lesson.verse, parentQuestion: lesson.parentQuestion, parentNote: lesson.parentNote, venues: [] };
-            ArrayHelper.getAll(venues, "lessonId", lesson.id).forEach(venue => {
-              l.venues.push({ id: venue.id, name: venue.name, apiUrl: "https://api.lessons.church/venues/public/feed/" + venue.id });
+            byLesson(lesson.id).forEach(venue => {
+              l.venues.push({ id: venue.id, name: venue.name, apiUrl: lessonsUrl("/venues/public/feed/" + venue.id) });
             });
             s.lessons.push(l);
           });
@@ -47,28 +44,30 @@ export class LessonController extends LessonsBaseController {
     return this.actionWrapperAnon(req, res, async () => {
       const providerId = req.query.providerId as string;
 
-      const programs = providerId ? await this.repositories.program.loadPublicByProviderId(providerId) : await this.repositories.program.loadPublicAll();
-      const studies = await this.repositories.study.loadPublicAll();
-      const lessons = await this.repositories.lesson.loadPublicAll();
-      const venues = await this.repositories.venue.loadPublicAll();
-      const sections = await this.repositories.section.loadPublicAll();
-      const roles = await this.repositories.role.loadPublicAll();
-      const actions = await this.repositories.action.loadPublicAll();
+      const [{ programs, byProgram, byStudy, byLesson }, sections, roles, actions] = await Promise.all([
+        publicCatalogue(this.repositories, providerId),
+        this.repositories.section.loadPublicAll(),
+        this.repositories.role.loadPublicAll(),
+        this.repositories.action.loadPublicTree()
+      ]);
+      const byVenue = children(sections, "venueId");
+      const bySection = children(roles, "sectionId");
+      const byRole = children(actions, "roleId");
       const result = { programs: [] };
 
       programs.forEach(program => {
         const p = { id: program.id, name: program.name, studies: [] };
-        ArrayHelper.getAll(studies, "programId", program.id).forEach(study => {
+        byProgram(program.id).forEach(study => {
           const s = { id: study.id, name: study.name, lessons: [] };
-          ArrayHelper.getAll(lessons, "studyId", study.id).forEach(lesson => {
+          byStudy(study.id).forEach(lesson => {
             const l = { id: lesson.id, name: lesson.name + ": " + lesson.title, venues: [] };
-            ArrayHelper.getAll(venues, "lessonId", lesson.id).forEach(venue => {
+            byLesson(lesson.id).forEach(venue => {
               const v = { id: venue.id, name: venue.name, sections: [] };
-              ArrayHelper.getAll(sections, "venueId", venue.id).forEach(section => {
+              byVenue(venue.id).forEach(section => {
                 const sec = { id: section.id, name: section.name, actions: [] };
-                const sectionRoles = ArrayHelper.getAll(roles, "sectionId", section.id);
+                const sectionRoles = bySection(section.id);
                 sectionRoles.forEach(role => {
-                  ArrayHelper.getAll(actions, "roleId", role.id).forEach(action => {
+                  byRole(role.id).forEach(action => {
                     sec.actions.push({ id: action.id, name: action.content?.substring(0, 50) + (action.content?.length > 50 ? "..." : "") || action.actionType, actionType: action.actionType, roleName: role.name });
                   });
                 });

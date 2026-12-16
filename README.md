@@ -11,6 +11,23 @@ A Node.js API providing the backend for Lessons.church
 
 See [SQLite operations](deploy/sqlite/README.md) for storage modes, migrations, backup recovery and the independent worker deployment.
 
+## Self-hosting
+
+Clone LessonsApi alongside Api and enable the optional Lessons service in the Api Compose file. For a standalone service, run the following from this repository with an existing directory containing the shared `jwt` and `encryption` keys used by your API. UID 1000 must have read access to those files.
+
+```sh
+docker build -t churchapps-lessons .
+docker run --name lessons -p 127.0.0.1:8090:8090 \
+  --mount type=volume,source=lessons-data,target=/data \
+  --mount type=bind,source="$KEY_DIR",target=/keys,readonly \
+  -e JWT_SECRET_FILE=/keys/jwt -e ENCRYPTION_KEY_FILE=/keys/encryption \
+  -e CONTENT_ROOT=http://localhost:8090/content churchapps-lessons
+```
+
+Use the externally reachable HTTPS content URL when deploying behind a reverse proxy. The first launch creates an empty `/data/lessons.sqlite`, then upgrades existing files transactionally on restart. Keep the database and `/data/content` on a single private persistent volume. Run one process per database. Stop the container before copying the volume for an offline backup. Restore the entire volume with the original owner and verify `/health`. The startup marker prevents silent recreation if the database file disappears.
+
+The image contains no seed data or Scripture database. Local uploads and ZIP bundles use disk. Upload ready-to-play video files for self-hosting. Optional integrations such as Vimeo and Mautic require their own configured credentials. Run `yarn build && yarn build-runtime && node --test tools/selfhost-test.mjs` to exercise offline startup, persistence and recovery guards.
+
 ## Contributing
 
 Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.

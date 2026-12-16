@@ -85,6 +85,14 @@ export class LessonRepository {
     return await getDb().selectFrom("lessons").selectAll().where("id", "=", id).where("churchId", "=", churchId).executeTakeFirst() as Lesson;
   }
 
+  public async loadPublicTree() {
+    return getDb().selectFrom("lessons")
+      .select([
+        "id", "studyId", "name", "title", "description", "image", "bottomLine", "verse", "parentQuestion", "parentNote"
+      ])
+      .where("live", "=", true).orderBy("sort").execute();
+  }
+
   public async loadPublicAll(): Promise<Lesson[]> {
     return await getDb().selectFrom("lessons").selectAll().where("live", "=", true).orderBy("sort").execute() as Lesson[];
   }

@@ -1,3 +1,6 @@
+import { Environment } from "./Environment";
+import { stat } from "node:fs/promises";
+import { resolve, sep } from "node:path";
 import { Repositories } from "../repositories";
 import { FileStorageHelper } from "@churchapps/apihelper";
 import { File } from "../models";
@@ -14,8 +17,16 @@ export class FilesHelper {
   }
 
   static async updateSize(file: File) {
-    const resp = await Axios.head(file.contentPath);
-    file.size = parseInt(String(resp.headers["content-length"]), 10);
+    if (Environment.fileStore === "disk") {
+      const key = file.contentPath.split("?")[0].replace(Environment.contentRoot + "/", "");
+      const root = resolve("content");
+      const local = resolve(root, key);
+      if (!local.startsWith(root + sep)) throw Error("Invalid content key");
+      file.size = (await stat(local)).size;
+    } else {
+      const resp = await Axios.head(file.contentPath);
+      file.size = parseInt(String(resp.headers["content-length"]), 10);
+    }
     await Repositories.getCurrent().file.save(file);
   }
 

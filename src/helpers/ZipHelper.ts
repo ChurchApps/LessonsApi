@@ -5,6 +5,7 @@ import { File, Variant, Bundle, Asset } from "../models";
 import { Environment, FilesHelper } from ".";
 import { Readable, Stream } from "stream";
 import Archiver from "archiver";
+import { localArchive } from "./LocalArchive";
 import { ArrayHelper, FileStorageHelper } from "@churchapps/apihelper";
 
 export class ZipHelper {
@@ -27,6 +28,7 @@ export class ZipHelper {
   }
 
   static async zipFiles(zipKey: string, files: { name: string; key: string; stream?: Readable }[]) {
+    if (Environment.fileStore === "disk") return localArchive(zipKey, files);
     const verifiedFiles: { name: string; key: string; stream?: Readable }[] = [];
     for (const f of files) {
       if (await this.checkFileExists(f.key)) verifiedFiles.push(f);
@@ -204,7 +206,7 @@ export class ZipHelper {
         if (include && !usedFileIds.has(f.id)) {
           usedFileIds.add(f.id);
           let filePath = f.contentPath.split("?")[0];
-          filePath = filePath.replace("/content/", "").replace(Environment.contentRoot + "/", "");
+          filePath = filePath.replace(Environment.contentRoot + "/", "").replace(/^\/content\//, "");
           zipFiles.push({ name: f.fileName, key: filePath });
         }
       });

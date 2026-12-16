@@ -69,6 +69,13 @@ export class ActionRepository {
     return await getDb().selectFrom("actions").selectAll().where("churchId", "=", churchId).where("roleId", "=", roleId).orderBy("sort").orderBy(noteFirst).orderBy("actionType").orderBy("id").execute() as Action[];
   }
 
+  public async loadPublicTree() {
+    // The catalogue only renders the first 50 characters and an ellipsis.
+    return getDb().selectFrom("actions")
+      .select(["id", "actionType", "roleId", sql<string>`substr(content, 1, 51)`.as("content")])
+      .orderBy("sort").orderBy(noteFirst).orderBy("actionType").orderBy("id").execute();
+  }
+
   public async loadPublicAll(): Promise<Action[]> {
     return await getDb().selectFrom("actions").selectAll().orderBy("sort").orderBy(noteFirst).orderBy("actionType").orderBy("id").execute() as Action[];
   }

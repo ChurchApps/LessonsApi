@@ -119,6 +119,7 @@ export class TranscodeHelper {
   }
 
   static async createWebms(resourceId: string) {
+    if (Environment.fileStore === "disk") return; // Self-hosted sites upload ready-to-play files.
     const items = await Repositories.getCurrent().resource.loadNeedingWebm();
     for (const item of items) {
       const encode = !resourceId || resourceId === item.id;

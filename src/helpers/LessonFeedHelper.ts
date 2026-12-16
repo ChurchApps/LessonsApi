@@ -1,3 +1,4 @@
+import { lessonsUrl } from "./PublicCatalogue";
 import { FeedAction, FeedDownload, FeedFile, FeedSection, FeedVenue } from "../models/feed";
 import { Action, AddOn, Asset, Bundle, ExternalVideo, File, Lesson, Program, Resource, Role, Section, Study, Variant, Venue } from "../models";
 import { ArrayHelper } from "@churchapps/apihelper";
@@ -184,7 +185,7 @@ export class LessonFeedHelper {
   }
 
   private static convertVideoFile(video: ExternalVideo, download: boolean) {
-    const file: FeedFile = { url: "https://api.lessons.church/externalVideos/download/" + video.id, name: video.name, id: video.id, expires: video.downloadsExpire };
+    const file: FeedFile = { url: lessonsUrl("/externalVideos/download/" + video.id), name: video.name, id: video.id, expires: video.downloadsExpire };
     if (video.thumbnail) file.thumbnail = video.thumbnail;
     file.fileType = "video/mp4";
     if (!download) file.streamUrl = "https://vimeo.com/" + video.videoId;

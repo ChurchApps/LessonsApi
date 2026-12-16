@@ -83,6 +83,10 @@ export class VenueRepository {
     return await getDb().selectFrom("venues").selectAll().where("id", "=", id).executeTakeFirst() as Venue;
   }
 
+  public async loadPublicTree() {
+    return getDb().selectFrom("venues").select(["id", "lessonId", "name"]).orderBy("name").execute();
+  }
+
   public async loadPublicAll(): Promise<Venue[]> {
     return await getDb().selectFrom("venues").selectAll().orderBy("name").execute() as Venue[];
   }
