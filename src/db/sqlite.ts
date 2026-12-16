@@ -23,7 +23,7 @@ export function storage() {
 }
 
 let local: Promise<Service>;
-let signer: string;
+let signer: Promise<string>;
 let lambda: LambdaClient;
 async function connectLocal(): Promise<Service> {
   const file = process.env.LESSONS_SQLITE_FILE;
@@ -38,14 +38,18 @@ const transport: Transport = async input => {
     return (await local).execute(input);
   }
   if (storage() !== "relay" || process.env.APP_ENV !== "prod") throw new Error("Lessons relay disabled");
-  if (!signer) {
-    const secret = await AwsHelper.readParameter("/prod/lessonsApi/sqliteSigningKey");
+  // Concurrent catalogue queries share a single in-flight SSM lookup on cold start.
+  signer ??= AwsHelper.readParameter("/prod/lessonsApi/sqliteSigningKey").then(secret => {
     if (!/^[a-f0-9]{64}$/.test(secret)) throw new Error("Missing Lessons relay credential");
-    signer = secret;
-  }
+    return secret;
+  }).catch(error => {
+    signer = undefined;
+    throw error;
+  });
+  const key = await signer;
   lambda ??= new LambdaClient({ region: "us-east-2", maxAttempts: 1 });
   const body = JSON.stringify({ input, until: Date.now() + 15000 });
-  const mac = createHmac("sha256", signer).update(body).digest("hex");
+  const mac = createHmac("sha256", key).update(body).digest("hex");
   const reply = await lambda.send(new InvokeCommand({ FunctionName: "lessons-api-Prod-sqlite", Payload: Buffer.from(JSON.stringify({ body, mac })) }), { abortSignal: AbortSignal.timeout(12000) });
   if (reply.FunctionError || !reply.Payload) throw new Error("Lessons relay unavailable");
   return JSON.parse(Buffer.from(reply.Payload).toString());

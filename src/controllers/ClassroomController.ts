@@ -1,3 +1,4 @@
+import { lessonsUrl } from "../helpers/PublicCatalogue";
 import { readOnly } from "../db/readOnly";
 import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
 import express from "express";
@@ -80,7 +81,7 @@ export class ClassroomController extends LessonsBaseController {
       const classrooms = classroomIds.length > 0 ? await this.repositories.classroom.loadByIds(churchId, classroomIds) : await this.repositories.classroom.loadByChurchId(churchId);
       const result = { treeLabels: ["Classroom"], playlists: [] };
       classrooms.forEach(c => {
-        result.playlists.push({ id: c.id, name: c.name, image: "https://lessons.church/images/og-image.png", apiUrl: "https://api.lessons.church/classrooms/playlistNew/" + c.id });
+        result.playlists.push({ id: c.id, name: c.name, image: "https://lessons.church/images/og-image.png", apiUrl: lessonsUrl("/classrooms/playlistNew/" + c.id) });
       });
       return result;
     });
@@ -147,7 +148,7 @@ export class ClassroomController extends LessonsBaseController {
 
       const result = { treeLabels: ["Classroom"], playlists: [] };
       classRooms.forEach(c => {
-        result.playlists.push({ id: c.id, name: c.name, description: "", image: "https://lessons.church/images/og-image.png", apiUrl: "https://api.lessons.church/classrooms/playlistNew/" + c.id });
+        result.playlists.push({ id: c.id, name: c.name, description: "", image: "https://lessons.church/images/og-image.png", apiUrl: lessonsUrl("/classrooms/playlistNew/" + c.id) });
       });
 
       return result;

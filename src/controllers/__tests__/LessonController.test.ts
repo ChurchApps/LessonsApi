@@ -65,8 +65,8 @@ describe("LessonController.getPublicForProgram", () => {
     const controller = makeController({
       program: { loadPublicAll: mock.fn(async () => [{ id: "p1", name: "P", shortDescription: "about" }]) },
       study: { loadPublicAll: mock.fn(async () => [{ id: "s1", programId: "p1", name: "S", shortDescription: "s" }]) },
-      lesson: { loadPublicAll: mock.fn(async () => [{ id: "l1", studyId: "s1", name: "Week 1", title: "The Rainbow", description: "Catalog copy", image: "img", ...takeHome }]) },
-      venue: { loadPublicAll: mock.fn(async () => [{ id: "v1", lessonId: "l1", name: "Kids" }]) }
+      lesson: { loadPublicTree: mock.fn(async () => [{ id: "l1", studyId: "s1", name: "Week 1", title: "The Rainbow", description: "Catalog copy", image: "img", ...takeHome }]) },
+      venue: { loadPublicTree: mock.fn(async () => [{ id: "v1", lessonId: "l1", name: "Kids" }]) }
     });
 
     const result = await controller.getPublicForProgram(asRequest({ query: {} }), noResponse) as PublicProgramTree;
@@ -74,5 +74,30 @@ describe("LessonController.getPublicForProgram", () => {
 
     assertObjectContains(lesson, { id: "l1", description: "Catalog copy", ...takeHome });
     assert.strictEqual(lesson.venues[0].id, "v1");
+  });
+});
+
+describe("Public catalogue", () => {
+  it("starts independent reads together and preserves repository order across multiple studies", async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const delayed = (items: unknown[]) => async () => {
+      peak = Math.max(peak, ++inFlight);
+      await new Promise(resolve => setImmediate(resolve));
+      inFlight--;
+      return items;
+    };
+    const controller = makeController({
+      program: { loadPublicAll: delayed([{ id: "P" }]) },
+      study: { loadPublicAll: delayed([{ id: "2", programId: "P" }, { id: "1", programId: "P" }]) },
+      lesson: { loadPublicTree: delayed([{ id: "A", studyId: "1" }, { id: "B", studyId: "2" }]) },
+      venue: { loadPublicTree: delayed([{ id: "Z", lessonId: "B" }, { id: "A", lessonId: "B" }]) }
+    });
+    const result = await controller.getPublicForProgram(asRequest({ query: {} }), noResponse) as PublicProgramTree;
+    assert.equal(peak, 4);
+    const studies = result.programs[0].studies;
+    assert.deepEqual(studies.map(s => s.lessons[0].id), ["B", "A"]);
+    assert.deepEqual(studies[0].lessons[0].venues.map(v => v.id), ["Z", "A"]);
+    assert.equal(studies[1].lessons[0].venues.length, 0);
   });
 });

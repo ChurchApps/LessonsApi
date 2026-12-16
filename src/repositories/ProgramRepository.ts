@@ -50,7 +50,7 @@ export class ProgramRepository {
   }
 
   public async loadPublicByProviderId(providerId: string): Promise<Program[]> {
-    return await getDb().selectFrom("programs").selectAll().where("providerId", "=", providerId).execute() as Program[];
+    return this.publicPrograms().where("p.providerId", "=", providerId).execute();
   }
 
   public async load(churchId: string, id: string): Promise<Program> {
@@ -66,13 +66,16 @@ export class ProgramRepository {
   }
 
   public async loadPublicAll(): Promise<Program[]> {
-    return await getDb().selectFrom("programs as p")
+    return this.publicPrograms().execute();
+  }
+
+  private publicPrograms() {
+    return getDb().selectFrom("programs as p")
       .innerJoin("providers as pr", "pr.id", "p.providerId")
       .selectAll("p")
       .where("p.live", "=", true)
       .where("pr.live", "=", true)
-      .orderBy("p.sort")
-      .execute() as Program[];
+      .orderBy("p.sort");
   }
 
   public async loadAll(churchId: string): Promise<Program[]> {

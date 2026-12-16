@@ -103,6 +103,7 @@ test("real repositories, request routing, writes, UTF-8, view and public feed", 
     .values({ id: "s", programId: "p", churchId: "a", live: true, slug: "study" })
     .execute();
   await db.insertInto("lessons").values({ id: "l", churchId: "a", studyId: "s", live: true, slug: "lesson" }).execute();
+  await db.insertInto("programs").values({ id: "hidden", providerId: "pr", churchId: "a", live: false }).execute();
   await db.insertInto("venues").values({ id: "v", churchId: "a", lessonId: "l" }).execute();
   assert.equal((await repos.venue.loadTimeline(["v"]))[0].slug, "/test/study/lesson");
   await db
@@ -133,11 +134,15 @@ test("real repositories, request routing, writes, UTF-8, view and public feed", 
   const server = (await init()).listen(0, "127.0.0.1");
   await once(server, "listening");
   t.after(() => server.close());
-  for (const path of ["/health", "/programs/public", "/programs/public/tree"]) {
+  for (const path of ["/health", "/programs/public", "/programs/public/tree", "/lessons/public/tree?providerId=pr", "/lessons/public/actionTree?providerId=pr"]) {
     const res = await fetch("http://127.0.0.1:" + server.address().port + path);
     assert.equal(res.status, 200, path);
     const data = await res.json();
     if (path === "/health") assert.equal(data.status, "healthy");
+    if (path.startsWith("/lessons/public")) {
+      assert(!JSON.stringify(data).includes("hidden"));
+      if (path.startsWith("/lessons/public/tree")) assert.equal(data.programs[0].studies[0].lessons[0].venues[0].id, "v");
+    }
     if (path === "/programs/public") assert(JSON.stringify(data).includes("東京"));
   }
 });

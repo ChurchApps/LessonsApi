@@ -1,13 +1,6 @@
-import { Action, ExternalVideo, Lesson, PlaylistFile, Program, Section, Study, Venue } from "../models";
+import { Action, ExternalVideo, Lesson, PlaylistFile, Section, Venue } from "../models";
 
-interface LibraryNode {
-  id: string;
-  name: string;
-  description: string;
-  image: string;
-  apiUrl?: string;
-  children?: LibraryNode[];
-}
+import { publicCatalogue } from "./PublicCatalogue";
 
 interface PlaylistSlide {
   id: string;
@@ -22,50 +15,27 @@ import { PlaylistHelper } from "./PlaylistHelper";
 
 export class LibraryHelper {
   static loadLibrary = async () => {
-    const repo = Repositories.getCurrent();
-    const programs = await repo.program.loadPublicAll();
-    const studies = await repo.study.loadPublicAll();
-    const lessons = await repo.lesson.loadPublicAll();
-    const venues = await repo.venue.loadPublicAll();
-
-    const result = { treeLabels: ["Program", "Study", "Lesson", "Playlist"], playlists: [] };
-
-    programs.forEach((program: Program) => {
-      const programNode: LibraryNode = { id: program.id, name: program.name, description: program.description, image: program.image, children: [] };
-      this.appendStudies(studies, lessons, venues, programNode);
-      result.playlists.push(programNode);
-    });
-
-    return result;
-  };
-
-  private static appendStudies = (allStudies: Study[], allLessons: Lesson[], allVenues: Venue[], programNode: LibraryNode) => {
-    allStudies.forEach((study: Study) => {
-      if (study.programId === programNode.id) {
-        const studyNode: LibraryNode = { id: study.id, name: study.name, description: study.description, image: study.image, children: [] };
-        this.appendLessons(allLessons, allVenues, studyNode);
-        programNode.children.push(studyNode);
-      }
-    });
-  };
-
-  private static appendLessons = (allLessons: Lesson[], allVenues: Venue[], studyNode: LibraryNode) => {
-    allLessons.forEach((lesson: Lesson) => {
-      if (lesson.studyId === studyNode.id) {
-        const lessonNode: LibraryNode = { id: lesson.id, name: lesson.name, description: lesson.description, image: lesson.image, children: [] };
-        this.appendVenues(allVenues, lessonNode);
-        studyNode.children.push(lessonNode);
-      }
-    });
-  };
-
-  private static appendVenues = (allVenues: Venue[], lessonNode: LibraryNode) => {
-    allVenues.forEach((venue: Venue) => {
-      if (venue.lessonId === lessonNode.id) {
-        const venueNode: LibraryNode = { id: venue.id, name: venue.name, description: "", image: lessonNode.image, apiUrl: "/venues/playlistNew/" + venue.id };
-        lessonNode.children.push(venueNode);
-      }
-    });
+    const { programs, byProgram, byStudy, byLesson } = await publicCatalogue(Repositories.getCurrent());
+    const playlists = programs.map(program => ({
+      id: program.id,
+      name: program.name,
+      description: program.description,
+      image: program.image,
+      children: byProgram(program.id).map(study => ({
+        id: study.id,
+        name: study.name,
+        description: study.description,
+        image: study.image,
+        children: byStudy(study.id).map(lesson => ({
+          id: lesson.id,
+          name: lesson.name,
+          description: lesson.description,
+          image: lesson.image,
+          children: byLesson(lesson.id).map(venue => ({ id: venue.id, name: venue.name, description: "", image: lesson.image, apiUrl: "/venues/playlistNew/" + venue.id }))
+        }))
+      }))
+    }));
+    return { treeLabels: ["Program", "Study", "Lesson", "Playlist"], playlists };
   };
 
   static getPlaylist = async (venue: Venue, _lesson: Lesson, sections: Section[], actions: Action[], availableFiles: PlaylistFile[], availableVideos: ExternalVideo[], stream: boolean, resolution: string) => {
