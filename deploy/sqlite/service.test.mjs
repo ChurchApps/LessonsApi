@@ -84,11 +84,12 @@ test("real repositories, request routing, writes, UTF-8, view and public feed", 
   await db.insertInto("externalVideos").values({ id: "video", pendingUpdate: true }).execute();
   await db.insertInto("actions").values([
     { id: "a", lessonId: "legacy", roleId: "r", churchId: "a", sort: 1, actionType: "Play", externalVideoId: "video" },
+    { id: "c", lessonId: "legacy", roleId: "r", churchId: "a", sort: 1, actionType: "Add-on" },
     { id: "z", lessonId: "legacy", roleId: "r", churchId: "a", sort: 1, actionType: "Note" },
     { id: "b", lessonId: "legacy", roleId: "r", churchId: "a", sort: 0, actionType: "Play" },
   ]).execute();
   for (const actions of [await repos.action.loadByLessonId("legacy"), await repos.action.loadByRoleId("a", "r")]) {
-    assert.deepEqual(actions.map((action) => action.id), ["b", "z", "a"]);
+    assert.deepEqual(actions.map((action) => action.id), ["b", "z", "c", "a"]);
   }
   assert.equal((await repos.externalVideo.loadPublicForLesson("legacy"))[0].pendingUpdate, undefined);
   assert.equal((await repos.externalVideo.loadPendingUpdate(1))[0].pendingUpdate, true);
