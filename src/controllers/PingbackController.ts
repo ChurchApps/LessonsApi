@@ -11,6 +11,7 @@ export class PingbackController extends LessonsBaseController {
     return this.actionWrapperAnon(req, res, async () => {
       // LoggingHelper.getCurrent().info(req.body);
       // await LoggingHelper.getCurrent().flush();
+      return {};
     });
   }
 }

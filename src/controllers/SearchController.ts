@@ -18,6 +18,8 @@ interface SearchDocument {
   lessonSlug: string;
   categories: string;
   lessonCount: number;
+  verse?: string;
+  bottomLine?: string;
 }
 
 @controller("/search")
@@ -30,11 +32,11 @@ export class SearchController extends LessonsBaseController {
       // Load all programs
       const programs = await this.repositories.program.loadPublicAll();
 
-      // Load all studies
-      const studies = await this.repositories.study.loadPublicAll();
-
       // Create maps for lookups
       const programMap = new Map<string, Program>(programs.map(p => [p.id, p]));
+
+      // Load all studies. One whose program or provider is not live has no page to link to.
+      const studies = (await this.repositories.study.loadPublicAll()).filter(s => programMap.has(s.programId));
 
       // Load study categories for each program
       const studyCategoryMap = new Map<string, string[]>();
@@ -117,7 +119,9 @@ export class SearchController extends LessonsBaseController {
               studySlug: study.slug || "",
               lessonSlug: lesson.slug || "",
               categories: categories.join(", "),
-              lessonCount: 0
+              lessonCount: 0,
+              verse: lesson.verse || "",
+              bottomLine: lesson.bottomLine || ""
             });
           }
         } catch {

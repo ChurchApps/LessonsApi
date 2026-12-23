@@ -9,6 +9,7 @@ mock.module("../LessonsBaseController", {
     LessonsBaseController: class {
       repositories: unknown;
       json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; }
+      authUser() { return { churchId: "" }; }
     }
   }
 });
