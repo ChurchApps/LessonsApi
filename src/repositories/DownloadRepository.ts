@@ -103,12 +103,15 @@ export class DownloadRepository {
     return await getDb().selectFrom("downloads as d")
       .innerJoin("lessons as l", "l.id", "d.lessonId")
       .innerJoin("studies as s", "s.id", "l.studyId")
+      .innerJoin("programs as p", "p.id", "s.programId")
       .select("d.churchId")
       .where("s.programId", "=", programId)
       .where("d.downloadDate", ">=", startDate)
       .where("d.downloadDate", "<=", endDate)
       .where("d.churchId", "is not", null)
       .where("d.churchId", "<>", "")
+      // Older playlist rows were logged under the provider's own church.
+      .whereRef("d.churchId", "<>", "p.churchId")
       .groupBy("d.churchId")
       .execute();
   }

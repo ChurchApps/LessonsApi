@@ -20,6 +20,7 @@ export class VenueController extends LessonsBaseController {
     });
   }
 
+  // churchId is the church that played the lesson (blank when signed out), never the venue's own provider church.
   public async logDownload(lessonId: string, venueName: string, churchId: string, ipAddress: string) {
     if (readOnly()) return;
     const download: Download = { lessonId, churchId, ipAddress, downloadDate: new Date(), fileName: "Playlist: " + venueName };
@@ -42,7 +43,7 @@ export class VenueController extends LessonsBaseController {
       if (req.query.resolution && req.query.resolution === "1080") resolution = "1080";
 
       const ipAddress = (req.headers["x-forwarded-for"] || req.socket.remoteAddress).toString().split(",")[0];
-      await this.logDownload(venue.lessonId, venue.name, venue.churchId, ipAddress);
+      await this.logDownload(venue.lessonId, venue.name, this.authUser().churchId, ipAddress);
       return await LibraryHelper.getPlaylist(venue, lesson, sections, actions, availableFiles, availableVideos, req.query.mode === "web", resolution);
     });
   }
@@ -62,7 +63,7 @@ export class VenueController extends LessonsBaseController {
       if (req.query.resolution && req.query.resolution === "1080") resolution = "1080";
 
       const ipAddress = (req.headers["x-forwarded-for"] || req.socket.remoteAddress).toString().split(",")[0];
-      await this.logDownload(venue.lessonId, venue.name, venue.churchId, ipAddress);
+      await this.logDownload(venue.lessonId, venue.name, this.authUser().churchId, ipAddress);
 
       const messages: PlaylistMessage[] = [];
 
