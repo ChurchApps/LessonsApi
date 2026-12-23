@@ -1359,9 +1359,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@churchapps/apihelper@npm:^1.2.0":
-  version: 1.2.0
-  resolution: "@churchapps/apihelper@npm:1.2.0"
+"@churchapps/apihelper@npm:^1.3.0":
+  version: 1.3.0
+  resolution: "@churchapps/apihelper@npm:1.3.0"
   dependencies:
     "@aws-sdk/client-cloudwatch-logs": "npm:^3.862.0"
     "@aws-sdk/client-s3": "npm:^3.862.0"
@@ -1379,7 +1379,7 @@ __metadata:
     winston-cloudwatch: "npm:^6.3.0"
   peerDependencies:
     "@churchapps/helpers": ^2.0.0
-  checksum: 10c0/338c210091629945fef1790beaa3796048863d6ad322a215860af83bbc36cfcd3826d266018a127a3f8b792b35fe2fd6c309f7d6d4d9c06fac8d0ed72b778cb7
+  checksum: 10c0/4a24aad4febf8f43a255ada13ad93df348e6b4222cd103ea4cc9f69f7859bf8ae067a73edd47bc0596f787c961543b171341d28a0b76da9b4a7407bef655e4d5
   languageName: node
   linkType: hard
 
@@ -4393,7 +4393,7 @@ __metadata:
     "@aws-sdk/client-lambda": "npm:^3.1037.0"
     "@aws-sdk/client-s3": "npm:^3.1037.0"
     "@aws-sdk/lib-storage": "npm:^3.1037.0"
-    "@churchapps/apihelper": "npm:^1.2.0"
+    "@churchapps/apihelper": "npm:^1.3.0"
     "@churchapps/helpers": "npm:^2.18.3"
     "@codegenie/serverless-express": "npm:^4.17.1"
     "@hubspot/api-client": "npm:^13.5.0"
