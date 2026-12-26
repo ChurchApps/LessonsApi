@@ -17,6 +17,14 @@ const later = "2026-11-02T12:00:00+00:00";
 describe("VimeoHelper.getVideoDetails", () => {
   const before = Date.now();
 
+  it("never sends our token to an address outside /videos/", async () => {
+    axiosGet.mock.resetCalls();
+    for (const id of ["../me/videos", "%2e%2e/me", "x/../../me"]) {
+      await assert.rejects(() => VimeoHelper.getVideoDetails(id), /Invalid Vimeo video id/);
+    }
+    assert.strictEqual(axiosGet.mock.callCount(), 0);
+  });
+
   it("uses the 720p expiry when 720p is the only link we keep", async () => {
     axiosGet.mock.mockImplementation(async () => vimeoResponse([{ rendition: "720p", link: "l720", expires: later }]));
     const details = await VimeoHelper.getVideoDetails("v1");

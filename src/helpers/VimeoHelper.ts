@@ -41,6 +41,8 @@ export class VimeoHelper {
   }
 
   public static async getVideoDetails(videoId: string) {
+    // The request carries our token, so the id must not be able to name another API path.
+    if (!new URL("https://api.vimeo.com/videos/" + videoId).pathname.startsWith("/videos/")) throw new Error("Invalid Vimeo video id");
     const resp = await Axios.get<VimeoVideoResponse>("https://api.vimeo.com/videos/" + videoId, this.getAxiosConfig());
     const result = {
       duration: resp.data.duration,

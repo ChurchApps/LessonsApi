@@ -58,7 +58,14 @@ export class ProgramRepository {
   }
 
   public async loadPublicBySlug(slug: string): Promise<Program> {
-    return await getDb().selectFrom("programs").selectAll().where("slug", "=", slug).where("live", "=", true).executeTakeFirst() as Program;
+    // Slugs are not unique across churches; a listed provider's program always wins its address.
+    return await getDb().selectFrom("programs as p")
+      .leftJoin("providers as pr", "pr.id", "p.providerId")
+      .selectAll("p")
+      .where("p.slug", "=", slug)
+      .where("p.live", "=", true)
+      .orderBy(sql`IFNULL(pr.live, 0)`, "desc")
+      .executeTakeFirst() as Program;
   }
 
   public async loadPublic(id: string): Promise<Program> {
