@@ -30,6 +30,7 @@ export const universal = async (event, context) => {
 
     return serverlessExpress(event, context);
   } catch (error) {
+    console.error("Lessons API failed to start:", error);
     return {
       statusCode: 500,
       headers: {
@@ -39,7 +40,6 @@ export const universal = async (event, context) => {
       },
       body: JSON.stringify({
         error: "Internal server error",
-        message: error.message,
         timestamp: new Date().toISOString()
       })
     };

@@ -3,6 +3,8 @@ import dns from "dns/promises";
 import https from "https";
 import { BlockList, isIP, LookupFunction } from "net";
 
+// Anonymous routes proxy these feeds, so one oversized reply must not exhaust the container.
+const MAX_PROVIDER_BYTES = 25 * 1024 * 1024;
 const TRUSTED_HOST_SUFFIXES = ["lessons.church"];
 const BLOCKED_HOSTS = new Set(["localhost", "localhost.localdomain", "metadata", "metadata.google.internal", "metadata.google.com"]);
 const BLOCKED_HOST_SUFFIXES = [
@@ -22,6 +24,7 @@ blocked.addSubnet("224.0.0.0", 4, "ipv4");
 blocked.addAddress("255.255.255.255", "ipv4");
 blocked.addAddress("::", "ipv6");
 blocked.addAddress("::1", "ipv6");
+blocked.addSubnet("64:ff9b::", 96, "ipv6"); // NAT64, which can reach the IPv4 ranges above
 blocked.addSubnet("fc00::", 7, "ipv6");
 blocked.addSubnet("fe80::", 10, "ipv6");
 blocked.addSubnet("ff00::", 8, "ipv6");
@@ -83,6 +86,6 @@ export async function assertSafeProviderUrl(rawUrl: string, extraAllowedHosts?: 
 
 export async function fetchProviderJson(rawUrl: string, extraAllowedHosts?: string[]) {
   await assertSafeProviderUrl(rawUrl, extraAllowedHosts);
-  const response = await axios.get(rawUrl, { httpsAgent: providerAgent, maxRedirects: 0, timeout: 10000, validateStatus: status => status >= 200 && status < 300 });
+  const response = await axios.get(rawUrl, { httpsAgent: providerAgent, maxRedirects: 0, timeout: 10000, maxContentLength: MAX_PROVIDER_BYTES, validateStatus: status => status >= 200 && status < 300 });
   return response.data;
 }

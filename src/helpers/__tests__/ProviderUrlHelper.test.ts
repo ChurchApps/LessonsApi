@@ -90,7 +90,7 @@ describe("fetchProviderJson", () => {
     assert.deepStrictEqual(await fetchProviderJson("https://api.lessons.church/lessons/public/tree"), { programs: [] });
     const fetchCall = axiosGet.mock.calls.find(c => c.arguments.length === 2 && c.arguments[0] === "https://api.lessons.church/lessons/public/tree");
     assert.ok(fetchCall, "expected axios.get for the tree URL");
-    assertObjectContains(fetchCall.arguments[1], { maxRedirects: 0 });
+    assertObjectContains(fetchCall.arguments[1], { maxRedirects: 0, maxContentLength: 25 * 1024 * 1024 });
   });
 
   it("does not fetch private or internal URLs", async () => {

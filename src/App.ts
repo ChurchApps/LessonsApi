@@ -97,7 +97,8 @@ export const init = async () => {
     expApp.use((error: Error & { statusCode?: number; status?: number }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
       console.error("Global error handler:", error);
       const statusCode = error.statusCode || error.status || 500;
-      const message = error.message || "Internal Server Error";
+      // Unexpected errors can carry SQL or internal hostnames; those stay in the log.
+      const message = statusCode >= 500 ? "Internal Server Error" : error.message || "Internal Server Error";
       res.status(statusCode).json({ error: { message, status: statusCode, timestamp: new Date().toISOString(), path: req.path } });
     });
 
