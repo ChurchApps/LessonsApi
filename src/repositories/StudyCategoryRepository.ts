@@ -38,6 +38,10 @@ export class StudyCategoryRepository {
     return await getDb().selectFrom("studyCategories").selectAll().where("programId", "=", programId).orderBy("sort").execute() as StudyCategory[];
   }
 
+  public async loadPublicAll(): Promise<StudyCategory[]> {
+    return await getDb().selectFrom("studyCategories").selectAll().orderBy("sort").execute() as StudyCategory[];
+  }
+
   public async loadCategoryNames(programId: string): Promise<StudyCategory[]> {
     return await getDb().selectFrom("studyCategories").select("categoryName").where("programId", "=", programId).groupBy("categoryName").orderBy("categoryName").execute() as StudyCategory[];
   }
