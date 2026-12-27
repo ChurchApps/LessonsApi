@@ -22,6 +22,17 @@ interface SearchDocument {
   bottomLine?: string;
 }
 
+// Keeps the rows of each group in their query order.
+function groupBy<T, K extends keyof T>(rows: T[], key: K): Map<T[K], T[]> {
+  const result = new Map<T[K], T[]>();
+  for (const row of rows) {
+    const group = result.get(row[key]);
+    if (group) group.push(row);
+    else result.set(row[key], [row]);
+  }
+  return result;
+}
+
 @controller("/search")
 export class SearchController extends LessonsBaseController {
   @httpGet("/export")
@@ -29,30 +40,29 @@ export class SearchController extends LessonsBaseController {
     return this.actionWrapperAnon(req, res, async () => {
       const documents: SearchDocument[] = [];
 
-      // Load all programs
-      const programs = await this.repositories.program.loadPublicAll();
+      // Four reads in all, however many programs and studies there are.
+      const [programs, allStudies, categories, lessons] = await Promise.all([
+        this.repositories.program.loadPublicAll(),
+        this.repositories.study.loadPublicAll(),
+        this.repositories.studyCategory.loadPublicAll(),
+        this.repositories.lesson.loadPublicAll()
+      ]);
 
       // Create maps for lookups
       const programMap = new Map<string, Program>(programs.map(p => [p.id, p]));
 
-      // Load all studies. One whose program or provider is not live has no page to link to.
-      const studies = (await this.repositories.study.loadPublicAll()).filter(s => programMap.has(s.programId));
+      // A study whose program or provider is not live has no page to link to.
+      const studies = allStudies.filter(s => programMap.has(s.programId));
 
-      // Load study categories for each program
+      const categoriesByProgram = groupBy(categories, "programId");
       const studyCategoryMap = new Map<string, string[]>();
       for (const program of programs) {
-        try {
-          const categories = await this.repositories.studyCategory.loadPublicByProgram(program.id);
-          for (const cat of categories) {
-            if (!studyCategoryMap.has(cat.studyId)) {
-              studyCategoryMap.set(cat.studyId, []);
-            }
-            studyCategoryMap.get(cat.studyId)!.push(cat.categoryName);
-          }
-        } catch {
-          // Some programs may not have categories
+        for (const cat of categoriesByProgram.get(program.id) || []) {
+          if (!studyCategoryMap.has(cat.studyId)) studyCategoryMap.set(cat.studyId, []);
+          studyCategoryMap.get(cat.studyId)!.push(cat.categoryName);
         }
       }
+      const lessonsByStudy = groupBy(lessons, "studyId");
 
       // Add programs as searchable documents
       for (const program of programs) {
@@ -97,35 +107,30 @@ export class SearchController extends LessonsBaseController {
         });
       }
 
-      // Load all lessons for each study
+      // Add lessons as searchable documents
       for (const study of studies) {
-        try {
-          const lessons = await this.repositories.lesson.loadPublicByStudyId(study.id);
-          const program = programMap.get(study.programId);
-          const categories = studyCategoryMap.get(study.id) || [];
+        const program = programMap.get(study.programId);
+        const categories = studyCategoryMap.get(study.id) || [];
 
-          for (const lesson of lessons) {
-            documents.push({
-              id: `lesson-${lesson.id}`,
-              type: "lesson",
-              name: lesson.title || lesson.name || "",
-              description: lesson.description || "",
-              slug: lesson.slug || "",
-              image: lesson.image || study.image || "",
-              age: program?.age || "",
-              programName: program?.name || "",
-              programSlug: program?.slug || "",
-              studyName: study.name || "",
-              studySlug: study.slug || "",
-              lessonSlug: lesson.slug || "",
-              categories: categories.join(", "),
-              lessonCount: 0,
-              verse: lesson.verse || "",
-              bottomLine: lesson.bottomLine || ""
-            });
-          }
-        } catch {
-          // Some studies may not have lessons
+        for (const lesson of lessonsByStudy.get(study.id) || []) {
+          documents.push({
+            id: `lesson-${lesson.id}`,
+            type: "lesson",
+            name: lesson.title || lesson.name || "",
+            description: lesson.description || "",
+            slug: lesson.slug || "",
+            image: lesson.image || study.image || "",
+            age: program?.age || "",
+            programName: program?.name || "",
+            programSlug: program?.slug || "",
+            studyName: study.name || "",
+            studySlug: study.slug || "",
+            lessonSlug: lesson.slug || "",
+            categories: categories.join(", "),
+            lessonCount: 0,
+            verse: lesson.verse || "",
+            bottomLine: lesson.bottomLine || ""
+          });
         }
       }
 
