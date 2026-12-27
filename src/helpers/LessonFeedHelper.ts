@@ -185,7 +185,10 @@ export class LessonFeedHelper {
   }
 
   private static convertVideoFile(video: ExternalVideo, download: boolean) {
-    const file: FeedFile = { url: lessonsUrl("/externalVideos/download/" + video.id), name: video.name, id: video.id, expires: video.downloadsExpire };
+    // This address never goes stale: it renews the Vimeo link behind it when followed. So the feed does not wait
+    // on Vimeo, and leaves out an expiry that has passed.
+    const file: FeedFile = { url: lessonsUrl("/externalVideos/download/" + video.id), name: video.name, id: video.id };
+    if (new Date(video.downloadsExpire) > new Date()) file.expires = video.downloadsExpire;
     if (video.thumbnail) file.thumbnail = video.thumbnail;
     file.fileType = "video/mp4";
     if (!download) file.streamUrl = "https://vimeo.com/" + video.videoId;

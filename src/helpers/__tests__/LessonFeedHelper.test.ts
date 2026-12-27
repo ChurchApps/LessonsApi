@@ -73,6 +73,13 @@ describe("LessonFeedHelper.convertToFeed external video files", () => {
     assert.strictEqual(file.streamUrl, "https://vimeo.com/833687046");
   });
 
+  it("keeps an expiry that is still ahead and leaves out one that has passed", () => {
+    const expiry = (downloadsExpire: Date) => LessonFeedHelper.convertToFeed({ id: "l1" } as Lesson, {} as Study, {} as Program, venue, [], [], [{ ...video, downloadsExpire }] as never[], []).sections[0].actions[0].files[0].expires;
+    const ahead = new Date(Date.now() + 3600000);
+    assert.strictEqual(expiry(ahead), ahead);
+    assert.strictEqual(expiry(new Date(Date.now() - 3600000)), undefined);
+  });
+
   it("still marks the downloads entry as video/mp4", () => {
     assert.strictEqual(convertWithVideo().downloads[0].files[0].fileType, "video/mp4");
   });

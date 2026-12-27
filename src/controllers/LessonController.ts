@@ -1,13 +1,12 @@
 import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
-import { ExternalVideo, Lesson } from "../models";
+import { Lesson } from "../models";
 import { Permissions } from "../helpers/Permissions";
 import { Environment, FileStorageHelper } from "../helpers";
 import { children, lessonsUrl, publicCatalogue } from "../helpers/PublicCatalogue";
 import { LessonFeedHelper } from "../helpers/LessonFeedHelper";
 import { FeedVenue } from "src/models/feed";
-import { VimeoHelper } from "../helpers/VimeoHelper";
 
 @controller("/lessons")
 export class LessonController extends LessonsBaseController {
@@ -119,12 +118,6 @@ export class LessonController extends LessonsBaseController {
       if (!lesson) return {};
 
       const data = await LessonFeedHelper.getExpandedLessonData(program, study, lesson);
-
-      const promises: Promise<ExternalVideo>[] = [];
-      data.externalVideos.forEach(ev => {
-        if (ev.downloadsExpire < new Date()) promises.push(VimeoHelper.updateVimeoLinks(ev));
-      });
-      if (promises.length > 0) await Promise.all(promises);
 
       const venues: FeedVenue[] = [];
       data.venues.forEach(v => {
