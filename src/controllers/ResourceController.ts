@@ -1,10 +1,10 @@
-import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
+import { controller, httpPost, httpGet, requestParam, httpDelete } from "../http";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
 import { Resource } from "../models";
 import { Permissions } from "../helpers/Permissions";
 import { Environment, FilesHelper, ZipHelper } from "../helpers";
-import { ArrayHelper, FileStorageHelper } from "@churchapps/apihelper";
+import { ArrayHelper, FileStorageHelper } from "../shared";
 
 @controller("/resources")
 export class ResourceController extends LessonsBaseController {

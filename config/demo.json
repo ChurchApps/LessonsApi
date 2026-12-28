@@ -4,7 +4,5 @@
   "contentRoot": "http://localhost:3501/content",
   "fileStore": "disk",
   "mailSystem": "",
-  "s3Bucket": "",
-  "transcodePipeline": "",
-  "transcodePreset": ""
+  "s3Bucket": ""
 }

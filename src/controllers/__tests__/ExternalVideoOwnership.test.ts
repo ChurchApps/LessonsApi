@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { ExternalVideo } from "../../models";
@@ -12,7 +11,7 @@ mock.module("../LessonsBaseController", {
     }
   }
 });
-mock.module("@churchapps/apihelper", { exports: {} });
+mock.module("../../shared", { exports: {} });
 mock.module("../../helpers/VimeoHelper", { exports: { VimeoHelper: {} } });
 mock.module("../../helpers/Permissions", { exports: { Permissions: { lessons: { edit: "lessons.edit" } } } });
 

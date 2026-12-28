@@ -4,13 +4,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-LessonsApi is the Node.js/TypeScript backend for Lessons.church. Express.js with Inversify dependency injection, Kysely over SQLite, deployed to AWS Lambda with a plain CloudFormation template (`deploy/`). Uses Yarn (Berry) — npm/pnpm installs are blocked by a preinstall check.
+LessonsApi is the Node.js/TypeScript backend for Lessons.church. Express.js with small controller decorators (`src/http/`), Kysely over SQLite, deployed to AWS Lambda with a plain CloudFormation template (`deploy/`). Uses Yarn (Berry) — npm/pnpm installs are blocked by a preinstall check.
 
 ## Common Commands
 
 ### Development
 ```bash
-yarn dev                 # Start development server with auto-reload (nodemon + tsx, port 8090)
+yarn dev                 # Start development server with auto-reload (tsx watch, port 8090)
 yarn dev:start           # Build and start once
 yarn start               # Start production server from dist/
 ```
@@ -48,10 +48,13 @@ yarn deploy-package      # Build + zip + render the template into .deploy/ (no A
 - **Models** (`src/models/`): interfaces for database entities and feed objects
 - **Controllers** (`src/controllers/`): Express route handlers extending `LessonsBaseController`
 - **Repositories** (`src/repositories/`): Kysely data access; `Repositories.getCurrent()` is the singleton registry
-- **Helpers** (`src/helpers/`): external services (Vimeo, HubSpot, S3/transcoding), permissions, feed/playlist logic
+- **Helpers** (`src/helpers/`): external services (Vimeo, HubSpot, S3), permissions, feed/playlist logic
+- **HTTP** (`src/http/`): controller/route decorators, CORS, per-request user
+- **Shared** (`src/shared/`): local copies of the few `@churchapps/apihelper` pieces used here (S3/SSM, storage, auth user, array/id helpers)
 - **DB** (`src/db/`): `getDb()` Kysely instance and `DatabaseTypes.ts` table typings
 
 ### Conventions
+- Keep dependencies few: use Node built-ins (`fetch`, `node:crypto`, `node:zlib`) or a small tested helper before adding a package. Keep all `@aws-sdk/*` packages on one version, or each brings its own copy of the SDK core.
 - Mutating routes check `au.checkAccess(Permissions.lessons.edit)` (or `Permissions.schedules.edit`) and scope every repository call by `au.churchId`.
 - Anonymous read routes live under `/public/...` paths and use `actionWrapperAnon`; they must only serve `live` content or church-scoped display data.
 - Repository `update`/`delete` always include a `churchId` where-clause so one church can't touch another's rows.

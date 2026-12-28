@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, after, mock } from "node:test";
 import assert from "node:assert/strict";
-import { AwsHelper, EnvironmentBase } from "@churchapps/apihelper";
+import { AwsHelper, EnvironmentBase } from "../../shared";
 import { Environment } from "../Environment";
 
 describe("Lessons secrets", () => {

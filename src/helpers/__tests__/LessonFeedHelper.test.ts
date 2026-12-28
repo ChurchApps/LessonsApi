@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Lesson, Program, Study, Venue } from "../../models";
 
 mock.module("../../repositories", { exports: { Repositories: { getCurrent: mock.fn() } } });
-mock.module("@churchapps/apihelper", {
+mock.module("../../shared", {
   exports: {
     ArrayHelper: {
       getIds: (items: Record<string, unknown>[], key: string) => Array.from(new Set(items.filter(i => i[key]).map(i => i[key]))),

@@ -1,7 +1,7 @@
-import axios from "axios";
 import dns from "dns/promises";
 import https from "https";
 import { BlockList, isIP, LookupFunction } from "net";
+import { createBrotliDecompress, createGunzip } from "zlib";
 
 // Anonymous routes proxy these feeds, so one oversized reply must not exhaust the container.
 const MAX_PROVIDER_BYTES = 25 * 1024 * 1024;
@@ -84,8 +84,39 @@ export async function assertSafeProviderUrl(rawUrl: string, extraAllowedHosts?: 
   await resolveAllowedAddresses(hostname);
 }
 
+// Redirects are refused: the target would not have been through assertSafeProviderUrl.
+function getText(rawUrl: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const headers = { Accept: "application/json, text/plain, */*", "Accept-Encoding": "gzip, br", "User-Agent": "LessonsApi" };
+    const request = https.get(rawUrl, { agent: providerAgent, headers, signal: AbortSignal.timeout(10000) }, response => {
+      const fail = (error: Error) => { request.destroy(); reject(error); };
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        fail(new Error("Provider request failed with status code " + response.statusCode));
+        return;
+      }
+      response.on("error", fail);
+      const encoding = response.headers["content-encoding"];
+      const unzip = encoding === "gzip" ? createGunzip() : encoding === "br" ? createBrotliDecompress() : null;
+      const body = unzip ? response.pipe(unzip) : response;
+      const chunks: Buffer[] = [];
+      let size = 0;
+      // Counted after decompression, so a small compressed reply can't expand without limit.
+      body.on("data", (chunk: Buffer) => {
+        size += chunk.length;
+        if (size <= MAX_PROVIDER_BYTES) chunks.push(chunk);
+        else {
+          unzip?.destroy();
+          fail(new Error("Provider response is too large"));
+        }
+      });
+      body.on("error", fail);
+      body.on("end", () => resolve(new TextDecoder().decode(Buffer.concat(chunks))));
+    });
+    request.on("error", reject);
+  });
+}
+
 export async function fetchProviderJson(rawUrl: string, extraAllowedHosts?: string[]) {
   await assertSafeProviderUrl(rawUrl, extraAllowedHosts);
-  const response = await axios.get(rawUrl, { httpsAgent: providerAgent, maxRedirects: 0, timeout: 10000, maxContentLength: MAX_PROVIDER_BYTES, validateStatus: status => status >= 200 && status < 300 });
-  return response.data;
+  return JSON.parse(await getText(rawUrl));
 }

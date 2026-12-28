@@ -26,7 +26,7 @@ function resolveImport(fromFile, importPath) {
 function fixFile(filePath) {
   const content = fs.readFileSync(filePath, "utf8");
   const updated = content
-    .replace(/(from\s+["'])(\.\.?(?:\/[^"']*)?)(["'])/g, (match, prefix, importPath, suffix) => {
+    .replace(/((?:from|import)\s+["'])(\.\.?(?:\/[^"']*)?)(["'])/g, (match, prefix, importPath, suffix) => {
       if (importPath.endsWith(".js") || importPath.endsWith(".json")) return match;
       return `${prefix}${resolveImport(filePath, importPath)}${suffix}`;
     })

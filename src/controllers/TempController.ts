@@ -1,7 +1,7 @@
-import { controller, httpGet, requestParam } from "inversify-express-utils";
+import { controller, httpGet, requestParam } from "../http";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
-import { ArrayHelper } from "@churchapps/apihelper";
+import { ArrayHelper } from "../shared";
 import { Action, ExternalVideo, PlaylistFile } from "../models";
 
 interface TempFile {

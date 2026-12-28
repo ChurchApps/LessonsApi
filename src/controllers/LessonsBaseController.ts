@@ -1,8 +1,9 @@
 import express from "express";
 import { Repositories } from "../repositories";
-import { AuthenticatedUser, CustomBaseController } from "@churchapps/apihelper";
+import { AuthenticatedUser, Principal } from "../shared";
+import { HttpController } from "../http";
 
-export class LessonsBaseController extends CustomBaseController {
+export class LessonsBaseController extends HttpController {
   public repositories: Repositories;
 
   constructor() {
@@ -10,12 +11,20 @@ export class LessonsBaseController extends CustomBaseController {
     this.repositories = Repositories.getCurrent();
   }
 
-  public async actionWrapper(req: express.Request, res: express.Response, fetchFunction: (au: AuthenticatedUser) => unknown): Promise<unknown> {
-    return this.orNotFound(res, await super.actionWrapper(req, res, fetchFunction));
+  public denyAccess(errors: string[]) {
+    return this.json({ errors }, 401);
   }
 
-  public async actionWrapperAnon(req: express.Request, res: express.Response, fetchFunction: () => unknown): Promise<unknown> {
-    return this.orNotFound(res, await super.actionWrapperAnon(req, res, fetchFunction));
+  public authUser() {
+    return new AuthenticatedUser(this.httpContext.user ?? new Principal({}));
+  }
+
+  public async actionWrapper(_req: express.Request, res: express.Response, fetchFunction: (au: AuthenticatedUser) => unknown): Promise<unknown> {
+    return this.orNotFound(res, await fetchFunction(this.authUser()));
+  }
+
+  public async actionWrapperAnon(_req: express.Request, res: express.Response, fetchFunction: () => unknown): Promise<unknown> {
+    return this.orNotFound(res, await fetchFunction());
   }
 
   // The router never answers an undefined result, so a missing row would hang until the gateway times out.

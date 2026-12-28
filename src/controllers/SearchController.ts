@@ -1,4 +1,4 @@
-import { controller, httpGet } from "inversify-express-utils";
+import { controller, httpGet } from "../http";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
 import { Program } from "../models";

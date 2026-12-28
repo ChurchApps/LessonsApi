@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { AwsHelper } from "@churchapps/apihelper";
+import { AwsHelper } from "../shared";
 import { Kysely, SqliteDialect, type Driver, type DatabaseConnection, type CompiledQuery, type QueryResult } from "kysely";
 import type { Database } from "./DatabaseTypes";
 

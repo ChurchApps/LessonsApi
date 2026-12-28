@@ -1,32 +1,32 @@
-import type { PublicObjectSearchRequest, SimplePublicObjectInput } from "@hubspot/api-client/lib/codegen/crm/companies";
 import { Environment } from ".";
 
+interface HubspotCompany {
+  id: string;
+}
 
 export class HubspotHelper {
-  static contactId: string = "";
-  static companyId: string = "";
+  private static async request<T>(method: string, path: string, body: unknown): Promise<T> {
+    const response = await fetch("https://api.hubapi.com/crm/v3/objects/companies" + path, {
+      method,
+      headers: { Authorization: "Bearer " + Environment.hubspotKey, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error(`HubSpot ${method} companies failed with status ${response.status}: ${(await response.text()).slice(0, 500)}`);
+    return await response.json() as T;
+  }
 
-  private static getClient = async () => {
-    const hubspot = await import("@hubspot/api-client");
-    const client = new hubspot.Client({ accessToken: Environment.hubspotKey });
-    return client;
-  };
+  static async lookupCompanByChurchId(churchId: string) {
+    const found = await this.request<{ results: HubspotCompany[] }>("POST", "/search", { filterGroups: [{ filters: [{ propertyName: "church_id", operator: "EQ", value: churchId }] }], limit: 1 });
+    return found.results[0];
+  }
 
-  static lookupCompanByChurchId = async (churchId: string) => {
-    const client = await this.getClient();
-    const req = { filterGroups: [{ filters: [{ propertyName: "church_id", operator: "EQ", value: churchId }] }], limit: 1 } as PublicObjectSearchRequest;
-    const response = await client.crm.companies.searchApi.doSearch(req);
-    return response.results[0];
-  };
-
-  static setProperties = async (companyId: string, properties: Record<string, unknown>) => {
-    const client = await this.getClient();
+  static async setProperties(companyId: string, properties: Record<string, unknown>) {
     try {
-      const response = await client.crm.companies.basicApi.update(companyId, { properties } as SimplePublicObjectInput);
-      return response;
+      return await this.request<HubspotCompany>("PATCH", "/" + encodeURIComponent(companyId), { properties });
     } catch (error) {
       console.log(error);
       return { error };
     }
-  };
+  }
 }

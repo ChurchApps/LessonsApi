@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import type express from "express";
@@ -15,7 +14,7 @@ mock.module("../LessonsBaseController", {
     }
   }
 });
-mock.module("@churchapps/apihelper", {
+mock.module("../../shared", {
   exports: {
     ArrayHelper: {},
     EnvironmentBase: class {},

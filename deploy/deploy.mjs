@@ -30,8 +30,8 @@ const STAGES = ["Prod"]; // the Serverless stage name: stack lessons-api-Prod
 const REGION = process.env.AWS_REGION || "us-east-2";
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const OUT = join(ROOT, ".deploy");
-// Function package: the compiled app plus the files it reads at runtime. config/ is read by apihelper's
-// EnvironmentBase (cwd/config), There is no layer: node_modules (production
+// Function package: the compiled app plus the files it reads at runtime. config/ is read by
+// EnvironmentBase (cwd/config). There is no layer: node_modules (production
 // dependencies only, from `yarn build-runtime`) go into the function zip, as they did under Serverless.
 const CODE_FILES = ["lambda.js", "package.json", "config", "dist"];
 const RUNTIME_DIR = ".deploy/runtime";

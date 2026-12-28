@@ -1,5 +1,5 @@
 import { Repositories } from "../repositories";
-import { ArrayHelper } from "@churchapps/apihelper";
+import { ArrayHelper } from "../shared";
 import { fetchProviderJson, providerHostname } from "./ProviderUrlHelper";
 import { ExternalCatalog, ExternalCatalogLesson, ExternalCatalogProgram, ExternalCatalogStudy, ExternalCatalogVenue, ExternalFeedAction, ExternalFeedFile, ExternalFeedSection, ExternalFeedVenue, PlanItem, PlaylistMessage, VenueActionsSection, VenueActionSummary } from "../models";
 

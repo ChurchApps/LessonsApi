@@ -1,11 +1,10 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { Download } from "../../models";
 import { asRepositories, asRequest, noResponse, setActionWrapperAnon } from "./controllerTestUtils";
 
 mock.module("../LessonsBaseController", { exports: { LessonsBaseController: class { repositories: unknown; } } });
-mock.module("@churchapps/apihelper", { exports: { ArrayHelper: { getAll: (): unknown[] => [] } } });
+mock.module("../../shared", { exports: { ArrayHelper: { getAll: (): unknown[] => [] } } });
 mock.module("../../helpers", { exports: { Environment: { contentRoot: "" }, DurationHelper: {} } });
 mock.module("../../helpers/LessonFeedHelper", { exports: { LessonFeedHelper: {} } });
 mock.module("../../helpers/LibraryHelper", { exports: { LibraryHelper: { getPlaylist: async () => ({}) } } });

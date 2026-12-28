@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { File } from "../../models";
@@ -15,7 +14,7 @@ mock.module("../LessonsBaseController", {
     }
   }
 });
-mock.module("@churchapps/apihelper", { exports: { AwsHelper, FileStorageHelper } });
+mock.module("../../shared", { exports: { AwsHelper, FileStorageHelper } });
 const Environment = { fileStore: "disk", contentRoot: "" };
 mock.module("../../helpers", { exports: { Environment } });
 

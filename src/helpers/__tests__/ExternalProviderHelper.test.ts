@@ -12,7 +12,7 @@ mock.module("../ProviderUrlHelper", {
     providerHostname: (url: string) => new URL(url).hostname
   }
 });
-mock.module("@churchapps/apihelper", { exports: { ArrayHelper: { getOne: (items: Record<string, unknown>[], key: string, value: unknown) => (items || []).find(i => i[key] === value) } } });
+mock.module("../../shared", { exports: { ArrayHelper: { getOne: (items: Record<string, unknown>[], key: string, value: unknown) => (items || []).find(i => i[key] === value) } } });
 
 const { ExternalProviderHelper } = await import("../ExternalProviderHelper");
 
