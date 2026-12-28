@@ -2233,23 +2233,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"qs@npm:^6.16.2":
-  version: 6.17.2
-  resolution: "qs@npm:6.17.2"
+"qs@npm:~6.16.0, qs@npm:~6.16.2":
+  version: 6.16.3
+  resolution: "qs@npm:6.16.3"
   dependencies:
     es-define-property: "npm:^1.0.1"
     side-channel: "npm:^1.1.1"
-  checksum: 10c0/37133d66ea408180b7405cb6d58c9670f1711a83c26f695ef0b1fe516ff970ca4580c6cbdaf8f137f2e81353334b51763cb85f0823ff62efbcceb834fa4329be
-  languageName: node
-  linkType: hard
-
-"qs@npm:~6.16.0":
-  version: 6.16.2
-  resolution: "qs@npm:6.16.2"
-  dependencies:
-    es-define-property: "npm:^1.0.1"
-    side-channel: "npm:^1.1.1"
-  checksum: 10c0/945e933f943e419bcd0ca54eeacff7d7bb5a098de886249425cbba3b5ed1be10e177b84b97d7d2c4099e90afa09bb3489112672b89dfa56edc0b5bcb829c456b
+  checksum: 10c0/05d3ff1087eb5af0e07be63599b6ac3c629b323c3c807c6fa6c01f731f8bab694e194c3e59d151dbc9447f199d2239c3d53243f436ac16f0081ec2d54a6e813a
   languageName: node
   linkType: hard
 

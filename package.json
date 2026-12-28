@@ -52,7 +52,7 @@
   },
   "packageManager": "yarn@4.15.0",
   "resolutions": {
-    "express/qs": "^6.16.2"
+    "express/qs": "~6.16.2"
   },
   "dependenciesMeta": {
     "esbuild": {
