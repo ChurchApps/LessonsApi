@@ -51,6 +51,9 @@
     "node": ">=24.0.0"
   },
   "packageManager": "yarn@4.15.0",
+  "resolutions": {
+    "express/qs": "^6.16.2"
+  },
   "dependenciesMeta": {
     "esbuild": {
       "built": true
