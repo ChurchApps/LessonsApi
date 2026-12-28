@@ -1,22 +1,18 @@
-import { S3Client, HeadObjectCommand, GetObjectCommand, GetObjectCommandOutput, ObjectCannedACL } from "@aws-sdk/client-s3";
-import { Upload } from "@aws-sdk/lib-storage";
+import { HeadObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
 import { Repositories } from "../repositories/Repositories";
 import { File, Variant, Bundle, Asset } from "../models";
 import { Environment, FilesHelper } from ".";
-import { Readable, Stream } from "stream";
-import Archiver from "archiver";
+import { addAbortSignal, type Readable } from "node:stream";
+import { uploadStream } from "./S3Upload";
+import { zipStream } from "./ZipStream";
 import { localArchive } from "./LocalArchive";
-import { ArrayHelper, FileStorageHelper } from "@churchapps/apihelper";
+import { ArrayHelper, AwsHelper, FileStorageHelper } from "../shared";
 
 export class ZipHelper {
-  private static S3() {
-    return new S3Client({ apiVersion: "2006-03-01" });
-  }
-
   static async checkFileExists(key: string) {
     try {
       const command = new HeadObjectCommand({ Bucket: Environment.s3Bucket, Key: key });
-      await Promise.race([this.S3().send(command), new Promise((_, reject) => setTimeout(() => reject(new Error("S3 HeadObject timeout")), 10000))]);
+      await Promise.race([AwsHelper.getClient().send(command), new Promise((_, reject) => setTimeout(() => reject(new Error("S3 HeadObject timeout")), 10000))]);
       return true;
     } catch (e) {
       const err = e as Error;
@@ -27,81 +23,37 @@ export class ZipHelper {
     }
   }
 
-  static async zipFiles(zipKey: string, files: { name: string; key: string; stream?: Readable }[]) {
+  private static async openFile(key: string) {
+    let timer: NodeJS.Timeout;
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("S3 GetObject timeout")), 30000); });
+    try {
+      const response = await Promise.race([AwsHelper.getClient().send(new GetObjectCommand({ Bucket: Environment.s3Bucket, Key: key })), timeout]);
+      return response.Body as Readable;
+    } catch (error) {
+      console.error(`Failed to fetch file ${key} for zip:`, error);
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  static async zipFiles(zipKey: string, files: { name: string; key: string }[]) {
     if (Environment.fileStore === "disk") return localArchive(zipKey, files);
-    const verifiedFiles: { name: string; key: string; stream?: Readable }[] = [];
+    const verifiedFiles: { name: string; key: string }[] = [];
     for (const f of files) {
       if (await this.checkFileExists(f.key)) verifiedFiles.push(f);
     }
 
-    return new Promise(async (resolve, reject) => {
-      try {
-        // Fetch all streams first with timeout
-        for (const f of verifiedFiles) {
-          const params = { Bucket: Environment.s3Bucket, Key: f.key };
-          console.debug(`Fetching file: ${f.key}`);
-          try {
-            const response = await Promise.race([this.S3().send(new GetObjectCommand(params)), new Promise((_, reject) => setTimeout(() => reject(new Error("S3 GetObject timeout")), 30000))]);
-            f.stream = (response as GetObjectCommandOutput).Body as Readable;
-          } catch (error) {
-            console.error(`Failed to fetch file ${f.key} for zip ${zipKey}:`, error);
-            throw error;
-          }
-        }
-
-        const streamPassThrough = new Stream.PassThrough();
-
-        // Use Upload class for streaming without ContentLength issues
-        const upload = new Upload({
-          client: this.S3(),
-          params: {
-            Bucket: Environment.s3Bucket,
-            Key: zipKey,
-            Body: streamPassThrough,
-            ContentType: "application/zip",
-            ACL: ObjectCannedACL.public_read
-          }
-        });
-
-        console.debug(`Starting upload for: ${zipKey}`);
-        const uploadTimeout = setTimeout(() => {
-          reject(new Error(`Upload timeout for ${zipKey} after 5 minutes`));
-        }, 300000); // 5 minutes
-
-        upload
-          .done()
-          .then(() => {
-            clearTimeout(uploadTimeout);
-            console.debug(`Upload completed for: ${zipKey}`);
-            resolve(null);
-          })
-          .catch(error => {
-            clearTimeout(uploadTimeout);
-            console.error(`Upload failed for ${zipKey}:`, error);
-            reject(error);
-          });
-
-        console.debug(zipKey);
-
-        const archive = Archiver("zip", { zlib: { level: 0 } });
-        archive.on("error", error => {
-          console.error(`Archive error for ${zipKey}:`, error);
-          reject(error);
-        });
-
-        archive.pipe(streamPassThrough);
-        console.debug(`Adding ${verifiedFiles.length} files to archive`);
-        verifiedFiles.forEach(f => {
-          console.debug(`Adding file to archive: ${f.name}`);
-          archive.append(f.stream, { name: f.name });
-        });
-        console.debug(`Finalizing archive for: ${zipKey}`);
-        archive.finalize();
-      } catch (ex) {
-        console.error(`zipFiles error for ${zipKey}:`, ex);
-        reject(ex);
-      }
-    });
+    const signal = AbortSignal.timeout(300000); // 5 minutes
+    const entries = verifiedFiles.map(f => ({ name: f.name, open: async () => addAbortSignal(signal, await ZipHelper.openFile(f.key)) }));
+    console.debug(`Starting upload for: ${zipKey} (${verifiedFiles.length} files)`);
+    try {
+      await uploadStream({ Bucket: Environment.s3Bucket, Key: zipKey, ContentType: "application/zip", ACL: "public-read" }, zipStream(entries), signal);
+    } catch (error) {
+      if (signal.aborted) throw new Error(`Upload timeout for ${zipKey} after 5 minutes`);
+      throw error;
+    }
+    console.debug(`Upload completed for: ${zipKey}`);
   }
 
   static async setBundlePendingResource(churchId: string, resourceId: string) {

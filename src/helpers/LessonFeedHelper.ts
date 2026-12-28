@@ -1,7 +1,7 @@
 import { lessonsUrl } from "./PublicCatalogue";
 import { FeedAction, FeedDownload, FeedFile, FeedSection, FeedVenue } from "../models/feed";
 import { Action, AddOn, Asset, Bundle, ExternalVideo, File, Lesson, Program, Resource, Role, Section, Study, Variant, Venue } from "../models";
-import { ArrayHelper } from "@churchapps/apihelper";
+import { ArrayHelper } from "../shared";
 import { Repositories } from "../repositories";
 
 export class LessonFeedHelper {

@@ -1,8 +1,7 @@
-import { ElasticTranscoderClient, CreateJobCommand, CreateJobCommandOutput } from "@aws-sdk/client-elastic-transcoder";
 import { Repositories } from "../repositories/Repositories";
 import { File, Variant, Resource } from "../models";
 import { Environment, FilesHelper } from ".";
-import { AwsHelper } from "@churchapps/apihelper";
+import { AwsHelper } from "../shared";
 
 // The SNS event lambda.js passes in, and the Elastic Transcoder job message inside it (only the fields we read).
 interface TranscodePingbackEvent {
@@ -96,52 +95,8 @@ export class TranscodeHelper {
     }
   }
 
-  private static getEncoder() {
-    return new ElasticTranscoderClient({ region: "us-east-1" });
-  }
-
-  static async encodeWebm(sourcePath: string, destPath: string, destFile: string) {
-    try {
-      await AwsHelper.S3Remove(destPath + destFile);
-      await this.deleteThumbs(destPath);
-    } catch (ex) {
-      console.log(ex);
-    }
-
-    const thumbPattern = destFile.replace(".webm", "thumb-{count}");
-
-    const params = { PipelineId: Environment.transcodePipeline, OutputKeyPrefix: destPath, Input: { Key: sourcePath }, Outputs: [{ Key: destFile, PresetId: Environment.transcodePreset, ThumbnailPattern: thumbPattern }] };
-
-    const encoder = this.getEncoder();
-    const command = new CreateJobCommand(params);
-    const result: CreateJobCommandOutput = await encoder.send(command);
-    return result.Job;
-  }
-
-  static async createWebms(resourceId: string) {
-    if (Environment.fileStore === "disk") return; // Self-hosted sites upload ready-to-play files.
-    const items = await Repositories.getCurrent().resource.loadNeedingWebm();
-    for (const item of items) {
-      const encode = !resourceId || resourceId === item.id;
-      if (encode) await TranscodeHelper.createWebm(item.name, item.contentPath);
-    }
-  }
-
-  static async createWebm(resourceName: string, mp4Path: string) {
-    const webmName =
-      resourceName
-        .toLowerCase()
-        .replace(" ", "-")
-        .replace(/[^0-9a-z\-]/gi, "")
-        .replace("--", "-")
-        .replace("--", "-") + ".webm";
-
-    let mp4 = mp4Path.replace(Environment.contentRoot, "");
-    mp4 = mp4.split("?")[0];
-    mp4 = mp4.substr(1, mp4.length);
-    const idx = mp4.lastIndexOf("/");
-    const path = mp4.substr(0, idx + 1);
-
-    await TranscodeHelper.encodeWebm(mp4, path, webmName);
+  // AWS shut Elastic Transcoder down on November 13, 2025, so no WEBM copies can be made. Callers keep playing the mp4.
+  static async createWebms(resourceId?: string) {
+    console.debug("WEBM transcoding is unavailable, skipped", resourceId);
   }
 }

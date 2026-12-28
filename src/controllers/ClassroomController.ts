@@ -1,13 +1,13 @@
 import { lessonsUrl } from "../helpers/PublicCatalogue";
 import { readOnly } from "../db/readOnly";
-import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
+import { controller, httpPost, httpGet, requestParam, httpDelete } from "../http";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
 import { Action, Classroom, Download, ExternalVideo, Lesson, PlaylistFile, PlaylistMessage, PlaylistMessageFile, Schedule, Venue } from "../models";
 import { Permissions } from "../helpers/Permissions";
 import { PlaylistHelper } from "../helpers/PlaylistHelper";
 import { Environment, MauticHelper } from "../helpers";
-import { ArrayHelper } from "@churchapps/apihelper";
+import { ArrayHelper } from "../shared";
 import { ExternalProviderHelper } from "../helpers/ExternalProviderHelper";
 import { LibraryHelper } from "../helpers/LibraryHelper";
 

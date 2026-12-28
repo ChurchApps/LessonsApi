@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { Bundle } from "../../models";

@@ -1,4 +1,4 @@
-import { controller, httpGet } from "inversify-express-utils";
+import { controller, httpGet } from "../http";
 import express from "express";
 import { sql } from "kysely";
 import { getDb } from "../db";

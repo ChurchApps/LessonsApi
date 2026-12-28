@@ -1,9 +1,9 @@
-import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
+import { controller, httpPost, httpGet, requestParam, httpDelete } from "../http";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
 import { Action } from "../models";
 import { Permissions } from "../helpers/Permissions";
-import { ArrayHelper } from "@churchapps/apihelper";
+import { ArrayHelper } from "../shared";
 import { LessonFeedHelper } from "../helpers/LessonFeedHelper";
 
 @controller("/actions")

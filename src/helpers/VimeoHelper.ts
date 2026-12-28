@@ -1,5 +1,4 @@
 import { readOnly } from "../db/readOnly";
-import Axios, { AxiosResponse } from "axios";
 import { Environment } from "./Environment";
 import { ExternalVideo } from "../models";
 import { Repositories } from "../repositories";
@@ -36,56 +35,54 @@ export class VimeoHelper {
     return ev;
   }
 
-  private static getAxiosConfig() {
-    return { headers: { Authorization: "Bearer " + Environment.vimeoToken } };
-  }
-
   public static async getVideoDetails(videoId: string) {
     // The request carries our token, so the id must not be able to name another API path.
     if (!new URL("https://api.vimeo.com/videos/" + videoId).pathname.startsWith("/videos/")) throw new Error("Invalid Vimeo video id");
-    const resp = await Axios.get<VimeoVideoResponse>("https://api.vimeo.com/videos/" + videoId, this.getAxiosConfig());
+    const resp = await fetch("https://api.vimeo.com/videos/" + videoId, { headers: { Authorization: "Bearer " + Environment.vimeoToken }, signal: AbortSignal.timeout(15000) });
+    if (!resp.ok) throw new Error("Vimeo request failed with status code " + resp.status);
+    const video = await resp.json() as VimeoVideoResponse;
     const result = {
-      duration: resp.data.duration,
-      download720p: this.getDownloadDetails(resp, "720p"),
-      download1080p: this.getDownloadDetails(resp, "1080p"),
-      download4k: this.getDownloadDetails(resp, "4k"),
-      play720p: this.getFileDetails(resp, "720p"),
-      play1080p: this.getFileDetails(resp, "1080p"),
-      play4k: this.getFileDetails(resp, "4k"),
-      thumbnail: this.getPictureDetails(resp, 640),
-      downloadsExpire: this.getDownloadExpiration(resp)
+      duration: video.duration,
+      download720p: this.getDownloadDetails(video, "720p"),
+      download1080p: this.getDownloadDetails(video, "1080p"),
+      download4k: this.getDownloadDetails(video, "4k"),
+      play720p: this.getFileDetails(video, "720p"),
+      play1080p: this.getFileDetails(video, "1080p"),
+      play4k: this.getFileDetails(video, "4k"),
+      thumbnail: this.getPictureDetails(video, 640),
+      downloadsExpire: this.getDownloadExpiration(video)
     };
     return result;
   }
 
-  private static getPictureDetails(resp: AxiosResponse<VimeoVideoResponse>, width: number) {
+  private static getPictureDetails(video: VimeoVideoResponse, width: number) {
     let result = "";
-    resp.data.pictures.sizes?.forEach(s => {
+    video.pictures.sizes?.forEach(s => {
       if (s.width === width) result = s.link_with_play_button;
     });
     return result;
   }
 
-  private static getFileDetails(resp: AxiosResponse<VimeoVideoResponse>, rendition: string) {
+  private static getFileDetails(video: VimeoVideoResponse, rendition: string) {
     let result = "";
-    resp.data.files?.forEach(f => {
+    video.files?.forEach(f => {
       if (f.rendition === rendition) result = f.link;
     });
     return result;
   }
 
-  private static getDownloadDetails(resp: AxiosResponse<VimeoVideoResponse>, rendition: string) {
+  private static getDownloadDetails(video: VimeoVideoResponse, rendition: string) {
     let result = "";
-    resp.data.download?.forEach(f => {
+    video.download?.forEach(f => {
       if (f.rendition === rendition) result = f.link;
     });
     return result;
   }
 
   // Any download link we keep can serve a request, so a video with no 720p must not look expired.
-  private static getDownloadExpiration(resp: AxiosResponse<VimeoVideoResponse>) {
+  private static getDownloadExpiration(video: VimeoVideoResponse) {
     const kept = ["720p", "1080p", "4k"];
-    const expires = (resp.data.download || []).filter((f: VimeoLink) => kept.includes(f.rendition) && f.expires).map((f: VimeoLink) => new Date(f.expires).getTime());
+    const expires = (video.download || []).filter((f: VimeoLink) => kept.includes(f.rendition) && f.expires).map((f: VimeoLink) => new Date(f.expires).getTime());
     return new Date(expires.length > 0 ? Math.min(...expires) : Date.now());
   }
 }

@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { LessonsBaseController } from "../LessonsBaseController";
@@ -12,7 +11,7 @@ mock.module("../LessonsBaseController", {
     }
   }
 });
-mock.module("@churchapps/apihelper", {
+mock.module("../../shared", {
   exports: {
     ArrayHelper: { getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value) },
     EnvironmentBase: class {},

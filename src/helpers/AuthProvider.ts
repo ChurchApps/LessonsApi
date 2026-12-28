@@ -1,24 +1,13 @@
-import { injectable } from "inversify";
-import express from "express";
-import { CustomAuthProvider } from "@churchapps/apihelper";
-
-// jwt.verify throws these for a forged, malformed, expired or not-yet-valid token.
-const TOKEN_ERRORS = ["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"];
+import { EnvironmentBase, Principal } from "../shared";
+import { verifyJwt } from "./JwtHelper";
 
 /**
- * apihelper 0.7's CustomAuthProvider lets jwt.verify throw from getUser. inversify-express-utils does not
- * catch it, so one bad Authorization header crashed the Lambda container with Runtime.UnhandledPromiseRejection
- * (431 crashes in prod, 2026-11-22 to 11-26). A caller with a bad token is anonymous; authenticated routes answer 401.
- * apihelper 1.x does the same in principalFromAuthorizationHeader; drop this when LessonsApi moves to 1.x.
+ * The caller an Authorization header stands for, or null for an anonymous caller. A bad token is anonymous too:
+ * throwing here once crashed the Lambda container (431 times in prod, 2026-11-22 to 11-26). Authenticated routes answer 401.
  */
-@injectable()
-export class AuthProvider extends CustomAuthProvider {
-  public async getUser(req: express.Request, res: express.Response, next: express.NextFunction) {
-    try {
-      return await super.getUser(req, res, next);
-    } catch (e) {
-      if (TOKEN_ERRORS.includes((e as Error)?.name)) return null;
-      throw e;
-    }
-  }
+export function getPrincipal(authorization?: string): Principal | null {
+  const token = authorization?.split(" ")[1];
+  if (!token) return null;
+  const claims = verifyJwt(token, EnvironmentBase.jwtSecret);
+  return claims ? new Principal({ ...claims, jwt: token }) : null;
 }

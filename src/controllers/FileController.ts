@@ -1,10 +1,10 @@
-import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
+import { controller, httpPost, httpGet, requestParam, httpDelete } from "../http";
 import express from "express";
 import path from "path";
 import { LessonsBaseController } from "./LessonsBaseController";
 import { File } from "../models";
 import { Permissions } from "../helpers/Permissions";
-import { AwsHelper, FileStorageHelper } from "@churchapps/apihelper";
+import { AwsHelper, FileStorageHelper } from "../shared";
 import { Environment } from "../helpers";
 import { ownsContent } from "../helpers/ContentOwnership";
 
@@ -101,7 +101,7 @@ export class FileController extends LessonsBaseController {
   }
 
   // Lesson files are served by public content URL (public feeds, downloads, FilesHelper.updateSize's anonymous HEAD),
-  // so every upload here asks apihelper for public-read whatever the type (.pptx, .docx, .key, .txt ...).
+  // so every upload here asks AwsHelper for public-read whatever the type (.pptx, .docx, .key, .txt ...).
   @httpPost("/postUrl/content/:contentType/:contentId")
   public async getUploadUrManual(@requestParam("contentType") contentType: string, @requestParam("contentId") contentId: string, req: express.Request<{}, {}, { fileName: string }>, res: express.Response): Promise<unknown> {
     return this.actionWrapper(req, res, async au => {

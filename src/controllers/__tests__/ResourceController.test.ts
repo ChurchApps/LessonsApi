@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { callArgs } from "../../__tests__/assertHelpers";
@@ -6,7 +5,7 @@ import { asRepositories, setActionWrapper } from "./controllerTestUtils";
 
 const FileStorageHelper = { move: mock.fn(async (..._args: unknown[]) => {}) };
 mock.module("../LessonsBaseController", { exports: { LessonsBaseController: class { repositories: unknown; json(obj: unknown, status?: number) { return { obj, status: status ?? 200 }; } } } });
-mock.module("@churchapps/apihelper", { exports: { FileStorageHelper, ArrayHelper: { getIds: (items: { fileId?: string }[]) => items.map(i => i.fileId).filter(Boolean) } } });
+mock.module("../../shared", { exports: { FileStorageHelper, ArrayHelper: { getIds: (items: { fileId?: string }[]) => items.map(i => i.fileId).filter(Boolean) } } });
 mock.module("../../helpers", { exports: { Environment: { contentRoot: "https://content.example" }, FilesHelper: {}, ZipHelper: {} } });
 
 const { ResourceController } = await import("../ResourceController");

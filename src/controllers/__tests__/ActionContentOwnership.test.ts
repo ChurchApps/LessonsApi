@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import type { Action } from "../../models";
@@ -13,7 +12,7 @@ mock.module("../LessonsBaseController", {
     }
   }
 });
-mock.module("@churchapps/apihelper", { exports: { ArrayHelper: {} } });
+mock.module("../../shared", { exports: { ArrayHelper: {} } });
 mock.module("../../helpers/LessonFeedHelper", { exports: { LessonFeedHelper: {} } });
 mock.module("../../helpers/Permissions", { exports: { Permissions: { lessons: { edit: "lessons.edit" } } } });
 

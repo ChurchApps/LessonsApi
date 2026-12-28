@@ -1,5 +1,5 @@
 import express from "express";
-import { AuthenticatedUser } from "@churchapps/apihelper";
+import { AuthenticatedUser } from "../../shared";
 import { Repositories } from "../../repositories";
 import { LessonsBaseController } from "../LessonsBaseController";
 

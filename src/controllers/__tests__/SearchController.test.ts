@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { asRepositories, asRequest, noResponse, setActionWrapperAnon } from "./controllerTestUtils";

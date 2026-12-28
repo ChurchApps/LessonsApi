@@ -1,5 +1,5 @@
 import { Repositories } from "../repositories";
-import { ArrayHelper } from "@churchapps/apihelper";
+import { ArrayHelper } from "../shared";
 import { Action, ExternalVideo } from "../models";
 import { VimeoHelper } from "./VimeoHelper";
 

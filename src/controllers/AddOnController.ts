@@ -1,4 +1,4 @@
-import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
+import { controller, httpPost, httpGet, requestParam, httpDelete } from "../http";
 import express from "express";
 import { LessonsBaseController } from "./LessonsBaseController";
 import { AddOn, ExternalVideo } from "../models";
@@ -6,7 +6,7 @@ import { AddOn, ExternalVideo } from "../models";
 // Add-ons as these endpoints return them, with the video duration (and video) attached.
 type AddOnWithVideo = AddOn & { seconds?: number; video?: ExternalVideo };
 import { Permissions } from "../helpers/Permissions";
-import { FileStorageHelper } from "@churchapps/apihelper";
+import { FileStorageHelper } from "../shared";
 import { Environment } from "../helpers";
 
 @controller("/addOns")

@@ -1,4 +1,4 @@
-export * from "@churchapps/apihelper";
+export * from "../shared";
 export { DurationHelper } from "./DurationHelper";
 export { Environment } from "./Environment";
 export { FilesHelper } from "./FilesHelper";

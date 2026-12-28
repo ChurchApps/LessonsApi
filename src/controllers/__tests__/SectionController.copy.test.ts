@@ -1,4 +1,3 @@
-import "reflect-metadata";
 import { describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
 import { assertCalledWithMatching } from "../../__tests__/assertHelpers";
@@ -14,7 +13,7 @@ mock.module("../LessonsBaseController", {
     }
   }
 });
-mock.module("@churchapps/apihelper", { exports: { ArrayHelper: { getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value) } } });
+mock.module("../../shared", { exports: { ArrayHelper: { getAll: (items: Record<string, unknown>[], key: string, value: unknown) => items.filter(i => i[key] === value) } } });
 mock.module("../../helpers/LessonFeedHelper", { exports: { LessonFeedHelper: {} } });
 
 const { SectionController } = await import("../SectionController");

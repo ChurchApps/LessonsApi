@@ -1,9 +1,7 @@
-import { AwsHelper, EnvironmentBase } from "@churchapps/apihelper";
+import { AwsHelper, EnvironmentBase } from "../shared";
 import { readFileSync } from "node:fs";
 
 export class Environment extends EnvironmentBase {
-  static transcodePipeline: string;
-  static transcodePreset: string;
   static ipGeoKey: string;
   static vimeoToken: string;
   static hubspotKey: string;
@@ -12,7 +10,7 @@ export class Environment extends EnvironmentBase {
   static mauticPassword: string;
   static retryDelayMs = 250;
 
-  // apihelper turns many SSM failures (including throttling) into empty values.
+  // readParameter turns many SSM failures (including throttling) into empty values.
   // Retry required keys during cold starts and fail closed if still unavailable.
   private static async required(name: string, param: string, env: string) {
     const file = process.env[name + "_FILE"];
@@ -27,7 +25,7 @@ export class Environment extends EnvironmentBase {
     throw new Error("Missing /prod/" + param);
   }
 
-  static override async populateBase(data: Record<string, unknown>, _app: string, env: string) {
+  private static async populateBase(data: Record<string, string>, env: string) {
     Object.assign(EnvironmentBase, {
       appName: data.appName,
       appEnv: data.appEnv,
@@ -41,9 +39,7 @@ export class Environment extends EnvironmentBase {
   }
 
   static async init(environment: string) {
-    const data = await this.initBase(environment, { appName: "lessonsApi", fileMap: { selfhost: "selfhost.json" } });
-    this.transcodePipeline = data.transcodePipeline;
-    this.transcodePreset = data.transcodePreset;
+    await this.populateBase(this.readConfig(environment), environment.toLowerCase());
     const optional = async (name: string, param: string) => process.env[name] ||
       (environment === "prod" ? await AwsHelper.readParameter("/prod/" + param) : "");
     this.hubspotKey = await optional("HUBSPOT_KEY", "hubspotKey");

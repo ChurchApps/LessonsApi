@@ -1,3 +1,4 @@
+export { ErrorController } from "./ErrorController";
 export { AddOnController } from "./AddOnController";
 export { AddOnPlaylistController } from "./AddOnPlaylistController";
 export { AddOnPlaylistItemController } from "./AddOnPlaylistItemController";

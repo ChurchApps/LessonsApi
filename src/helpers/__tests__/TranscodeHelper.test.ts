@@ -9,8 +9,7 @@ const repo = {
   variant: { save: mock.fn(async (v: object) => ({ ...v, id: "v1" })), loadByFileId: mock.fn(async () => []) },
   asset: { loadByFileId: mock.fn(async () => []) }
 };
-mock.module("@churchapps/apihelper", { exports: { AwsHelper } });
-mock.module("@aws-sdk/client-elastic-transcoder", { exports: { ElasticTranscoderClient: class {}, CreateJobCommand: class {} } });
+mock.module("../../shared", { exports: { AwsHelper } });
 mock.module("../../repositories/Repositories", { exports: { Repositories: { getCurrent: () => repo } } });
 mock.module("../index", { exports: { Environment: { contentRoot: "https://content.example" }, FilesHelper: { updateSize: async () => {} } } });
 

@@ -7,7 +7,7 @@ const getCurrent = mock.fn((): unknown => undefined);
 const updateVimeoLinks = mock.fn(async (ev: ExternalVideo) => ev);
 mock.module("../../repositories", { exports: { Repositories: { getCurrent } } });
 mock.module("../VimeoHelper", { exports: { VimeoHelper: { updateVimeoLinks } } });
-mock.module("@churchapps/apihelper", {
+mock.module("../../shared", {
   exports: {
     ArrayHelper: {
       getIds: (items: Record<string, unknown>[], key: string) => Array.from(new Set(items.filter(i => i[key]).map(i => i[key]))),

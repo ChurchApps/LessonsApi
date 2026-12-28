@@ -2,9 +2,8 @@ import { Environment } from "./Environment";
 import { stat } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { Repositories } from "../repositories";
-import { FileStorageHelper } from "@churchapps/apihelper";
+import { FileStorageHelper } from "../shared";
 import { File } from "../models";
-import Axios from "axios";
 
 export class FilesHelper {
   static async deleteFile(churchId: string, id: string, resourceId: string) {
@@ -24,8 +23,9 @@ export class FilesHelper {
       if (!local.startsWith(root + sep)) throw Error("Invalid content key");
       file.size = (await stat(local)).size;
     } else {
-      const resp = await Axios.head(file.contentPath);
-      file.size = parseInt(String(resp.headers["content-length"]), 10);
+      const resp = await fetch(file.contentPath, { method: "HEAD", headers: { "Accept-Encoding": "identity" }, signal: AbortSignal.timeout(15000) });
+      if (!resp.ok) throw new Error("Could not read the size of " + file.contentPath + ": status code " + resp.status);
+      file.size = parseInt(resp.headers.get("content-length"), 10);
     }
     await Repositories.getCurrent().file.save(file);
   }

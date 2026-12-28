@@ -1,5 +1,5 @@
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
-import { AuthenticatedUser } from "@churchapps/apihelper";
+import { AuthenticatedUser } from "../shared";
 import { Environment } from "./Environment";
 import { Repositories } from "../repositories";
 
